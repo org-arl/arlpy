@@ -164,6 +164,21 @@ class UwaTestSuite(MyTestCase):
 
 class UwapmTestSuite(MyTestCase):
 
+    def test_arrivals_sum_to_coherent_field(self):
+        # must run before test_no_models, which clears PATH
+        import shutil
+        if shutil.which("bellhop.exe") is None:
+            self.skipTest("bellhop.exe not on PATH")
+        r = np.arange(100.0, 5001.0, 100.0)
+        env = uwapm.create_env2d(frequency=1000, depth=50, bottom_soundspeed=1700, bottom_density=1900,
+                                 bottom_absorption=0.8, tx_depth=20, rx_depth=30, rx_range=r)
+        arr = uwapm.compute_arrivals(env)
+        p = np.asarray(uwapm.compute_transmission_loss(env, mode=uwapm.coherent)).ravel()
+        s = np.array([arr[arr.rx_range_ndx == j].arrival_amplitude.sum() for j in range(len(r))])
+        err = np.abs(20 * np.log10(np.abs(s) / np.abs(p)))
+        self.assertLess(np.median(err), 0.5)
+        self.assertLess(np.max(err), 2.0)
+
     def test_no_models(self):
         with mock.patch.dict(os.environ, {"PATH": ""}):
             self.assertEqual(uwapm.models(), [])
