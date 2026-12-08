@@ -9,7 +9,9 @@
 ##############################################################################
 
 import unittest
+from unittest import mock
 import os
+import shutil
 import numpy as np
 import scipy.signal as sp
 
@@ -163,11 +165,16 @@ class UwaTestSuite(MyTestCase):
 class UwapmTestSuite(MyTestCase):
 
     def test_no_models(self):
-        # Remove old PATH so it doesn't conflict with the test.
-        # It will get reset in the next test.
-        os.environ["PATH"] = ""
+        with mock.patch.dict(os.environ, {"PATH": ""}):
+            self.assertEqual(uwapm.models(), [])
 
-        self.assertEqual(uwapm.models(), [])
+    def test_incoherent_pressure_is_positive(self):
+        if shutil.which("bellhop.exe") is None:
+            self.skipTest("bellhop.exe not on PATH")
+        env = uwapm.create_env2d(rx_range=np.arange(100.0, 1001.0, 100.0))
+        p = np.asarray(uwapm.compute_transmission_loss(env, mode=uwapm.incoherent))
+        self.assertTrue(np.all(p.real > 0))
+        self.assertTrue(np.all(p.imag == 0))
 
 class SignalTestSuite(MyTestCase):
 
