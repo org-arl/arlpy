@@ -323,8 +323,8 @@ def compute_arrivals(env, model=None, debug=False, fname_base=None):
 
     For Bellhop, `arrival_amplitude` is A exp(i phase) exp(-i omega delay) at the environment's frequency,
     where delay is the complex delay (`complex_time_of_arrival`). It includes the carrier phase of the
-    delay and the volume attenuation, so summing it over the arrivals at a receiver gives the coherent
-    field there (as `compute_transmission_loss(env, mode=coherent)`).
+    delay and the volume attenuation. Summing it over the arrivals at a receiver gives the coherent
+    field there, equal in magnitude to that from `compute_transmission_loss(env, mode=coherent)`.
 
     >>> import arlpy.uwapm as pm
     >>> env = pm.create_env2d()
@@ -1061,8 +1061,6 @@ class _Bellhop:
                         count = int(f.readline())
                         for n in range(count):
                             data = self._readf(f, (float, float, float, float, float, float, int, int))
-                            # A exp(+i phase) exp(-i omega delay), delay = tau_r + i tau_i, as the Acoustics
-                            # Toolbox combines arrivals into a field (Matlab/Bellhop/makeshdarr.m)
                             amp = data[0] * _np.exp(1j * (_np.deg2rad(data[1]) - omega * (data[2] + 1j * data[3])))
                             arrivals.append((
                                 j, k, m,

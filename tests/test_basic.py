@@ -165,7 +165,6 @@ class UwaTestSuite(MyTestCase):
 class UwapmTestSuite(MyTestCase):
 
     def test_arrivals_sum_to_coherent_field(self):
-        # must run before test_no_models, which clears PATH
         import shutil
         if shutil.which("bellhop.exe") is None:
             self.skipTest("bellhop.exe not on PATH")
