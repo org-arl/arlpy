@@ -321,6 +321,11 @@ def compute_arrivals(env, model=None, debug=False, fname_base=None):
     :param fname_base: base file name for Bellhop working files, default (None), creates a temporary file
     :returns: arrival times and coefficients for all transmitter-receiver combinations
 
+    For Bellhop, `arrival_amplitude` is A exp(i phase) exp(-i omega delay) at the environment's frequency,
+    where delay is the complex delay (`complex_time_of_arrival`). It includes the carrier phase of the
+    delay and the volume attenuation. Summing it over the arrivals at a receiver gives the coherent
+    field there, equal in magnitude to that from `compute_transmission_loss(env, mode=coherent)`.
+
     >>> import arlpy.uwapm as pm
     >>> env = pm.create_env2d()
     >>> arrivals = pm.compute_arrivals(env)
@@ -1056,7 +1061,7 @@ class _Bellhop:
                         count = int(f.readline())
                         for n in range(count):
                             data = self._readf(f, (float, float, float, float, float, float, int, int))
-                            amp = data[0] * _np.exp(-1j * (_np.deg2rad(data[1]) + omega * (data[3] * 1j + data[2])))
+                            amp = data[0] * _np.exp(1j * (_np.deg2rad(data[1]) - omega * (data[2] + 1j * data[3])))
                             arrivals.append((
                                 j, k, m,
                                 tx_depth[j], rx_depth[k], rx_range[m], n,
