@@ -1114,7 +1114,8 @@ class _Bellhop:
                 recnum = 10 + ird
                 f.seek(recnum*4*recl, 0)
                 temp = _np.array(_unpack('f'*2*nrr, f.read(2*nrr*4)))
-                pressure[ird,:] = temp[::2] + 1j*temp[1::2]
+                # Bellhop scales the field by -1 before writing it (ScalePressure in influence.f90)
+                pressure[ird,:] = -(temp[::2] + 1j*temp[1::2])
         return _pd.DataFrame(pressure, index=pos_r_depth, columns=pos_r_range)
 
 _models.append(('bellhop', _Bellhop))
