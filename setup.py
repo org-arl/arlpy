@@ -5,7 +5,7 @@ with open('README.md') as f:
 
 setup(
     name='arlpy',
-    version='1.9.3',
+    version='1.10.0',
     description='ARL Python Tools',
     long_description=readme,
     long_description_content_type='text/markdown',
