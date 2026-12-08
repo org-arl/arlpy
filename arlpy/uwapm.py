@@ -324,7 +324,7 @@ def compute_arrivals(env, model=None, debug=False, fname_base=None):
     For Bellhop, `arrival_amplitude` is A exp(i phase) exp(-i omega delay) at the environment's frequency,
     where delay is the complex delay (`complex_time_of_arrival`). It includes the carrier phase of the
     delay and the volume attenuation. Summing it over the arrivals at a receiver gives the coherent
-    field there, equal in magnitude to that from `compute_transmission_loss(env, mode=coherent)`.
+    field there, equal to that from `compute_transmission_loss(env, mode=coherent)`.
 
     >>> import arlpy.uwapm as pm
     >>> env = pm.create_env2d()
