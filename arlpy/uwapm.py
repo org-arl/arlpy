@@ -397,6 +397,11 @@ def compute_transmission_loss(env, tx_depth_ndx=0, mode=coherent, model=None, de
     :param fname_base: base file name for Bellhop working files, default (None), creates a temporary file
     :returns: complex transmission loss at each receiver depth and range
 
+    The result is the complex pressure at each receiver. For the coherent mode, its phase follows
+    Bellhop's convention: a path with delay tau contributes a phase factor of exp(-i omega tau).
+    Some other models, such as Kraken, use exp(+i omega tau), so their fields are the complex
+    conjugate of this one.
+
     >>> import arlpy.uwapm as pm
     >>> env = pm.create_env2d()
     >>> tloss = pm.compute_transmission_loss(env, mode=pm.incoherent)
