@@ -95,6 +95,14 @@ class GeoTestSuite(MyTestCase):
         self.assertEqual(geo.str(geo.dm(y)), geo.str((-0.0, 30.0, -0.0, 15.0)))
         self.assertTrue(geo.str(geo.dm(y)).endswith("'W"))
         self.assertIn("'S", geo.str(geo.dm(y)))
+        # zero degrees takes its sign from the minutes, or from the seconds
+        self.assertEqual(geo.d((0, -30, 0, -15)), y)
+        self.assertEqual(geo.d((0, -30, 0, 15)), (-0.5, 0.25))
+        self.assertEqual(geo.dz((0, -30, 0, -15, 5)), (-0.5, -0.25, 5.0))
+        self.assertEqual(geo.d((0, -30, -36, 0, -15, -18)), (-0.51, -0.255))
+        self.assertEqual(geo.d((0, 0, -36, 0, 0, -18)), (-0.01, -0.005))
+        self.assertEqual(geo.d((0, 30, 0, 15)), (0.5, 0.25))
+        self.assertEqual(geo.d((-0.0, 30, -0.0, 15)), y)
 
     def test_pos(self):
         self.assertEqual(list(map(round, geo.pos([1, 103, 20]))), [277438, 110598, 20])

@@ -24,6 +24,11 @@ formats:
 The `altitude` is always specified in meters, with negative values being depth below water
 surface.
 
+Southern latitudes and western longitudes are negative. Minutes and seconds follow the sign
+of the degrees, so `(-33, 45, -70, 30)` is 33 deg 45 min S, 70 deg 30 min W. For a position
+less than a degree south or west, either use `-0.0` degrees or make the minutes negative (or
+the seconds, if the minutes are also zero), e.g. `(0, -30, 0, -15)` is 30 min S, 15 min W.
+
 `pos` represents position in a local coordinate system `(easting, northing)` or
 `(easting, northing, altitude)` specified by a UTM zone.
 """
@@ -33,7 +38,6 @@ import numpy as _np
 import utm as _utm
 
 def _floor(x):
-    # keep the sign of values between -1 and 0, so that the hemisphere is not lost
     return _copysign(float(int(x)), x)
 
 def _frac(x):
@@ -46,7 +50,10 @@ def _ew(x):
     return 'W' if _copysign(1.0, x) < 0 else 'E'
 
 def _deg(d, m=0.0, s=0.0):
-    # minutes and seconds point the same way as the degrees
+    if d == 0 and _copysign(1.0, d) > 0:
+        if m == 0:
+            return s/3600.0
+        return m/60.0 + _copysign(s/3600.0, m)
     return d + _copysign(m/60.0 + s/3600.0, d)
 
 def _normalize(latlong):
