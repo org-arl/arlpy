@@ -28,21 +28,26 @@ surface.
 `(easting, northing, altitude)` specified by a UTM zone.
 """
 
-from math import fabs as _fabs
+from math import fabs as _fabs, copysign as _copysign
 import numpy as _np
 import utm as _utm
 
 def _floor(x):
-    return float(int(x))
+    # keep the sign of values between -1 and 0, so that the hemisphere is not lost
+    return _copysign(float(int(x)), x)
 
 def _frac(x):
     return _fabs(x-_floor(x))
 
 def _ns(x):
-    return 'S' if x < 0 else 'N'
+    return 'S' if _copysign(1.0, x) < 0 else 'N'
 
 def _ew(x):
-    return 'W' if x < 0 else 'E'
+    return 'W' if _copysign(1.0, x) < 0 else 'E'
+
+def _deg(d, m=0.0, s=0.0):
+    # minutes and seconds point the same way as the degrees
+    return d + _copysign(m/60.0 + s/3600.0, d)
 
 def _normalize(latlong):
     latlong = list(map(float, latlong))
@@ -51,13 +56,13 @@ def _normalize(latlong):
     elif len(latlong) == 3:
         return tuple(latlong)
     elif len(latlong) == 4:
-        return (latlong[0]+latlong[1]/60.0, latlong[2]+latlong[3]/60.0, 0.0)
+        return (_deg(latlong[0], latlong[1]), _deg(latlong[2], latlong[3]), 0.0)
     elif len(latlong) == 5:
-        return (latlong[0]+latlong[1]/60.0, latlong[2]+latlong[3]/60.0, latlong[4])
+        return (_deg(latlong[0], latlong[1]), _deg(latlong[2], latlong[3]), latlong[4])
     elif len(latlong) == 6:
-        return (latlong[0]+latlong[1]/60.0+latlong[2]/3600.0, latlong[3]+latlong[4]/60.0+latlong[5]/3600.0, 0.0)
+        return (_deg(latlong[0], latlong[1], latlong[2]), _deg(latlong[3], latlong[4], latlong[5]), 0.0)
     elif len(latlong) == 7:
-        return (latlong[0]+latlong[1]/60.0+latlong[2]/3600.0, latlong[3]+latlong[4]/60.0+latlong[5]/3600.0, latlong[6])
+        return (_deg(latlong[0], latlong[1], latlong[2]), _deg(latlong[3], latlong[4], latlong[5]), latlong[6])
     else:
         raise ValueError('Incorrect format for latitude/longitude data')
 

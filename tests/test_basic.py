@@ -79,6 +79,23 @@ class UtilsTestSuite(MyTestCase):
 
 class GeoTestSuite(MyTestCase):
 
+    def test_south_west(self):
+        x = (-33.75, -70.5, 10.0)
+        self.assertEqual(geo.dm(x), (-33.0, 45.0, -70.0, 30.0))
+        self.assertEqual(geo.d(geo.dm(x)), (-33.75, -70.5))
+        self.assertEqual(geo.d(geo.dms(x)), (-33.75, -70.5))
+        self.assertEqual(geo.dz(geo.dmz(x)), x)
+        self.assertEqual(geo.dz(geo.dmsz(x)), x)
+        self.assertEqual(geo.d((-33, 45, -70, 30)), (-33.75, -70.5))
+        self.assertEqual(geo.d((-33, 45, 36, -70, 30, 18)), (-33.76, -70.505))
+        # less than a degree away from the equator and the prime meridian
+        y = (-0.5, -0.25)
+        self.assertEqual(geo.d(geo.dm(y)), y)
+        self.assertEqual(geo.d(geo.dms(y)), y)
+        self.assertEqual(geo.str(geo.dm(y)), geo.str((-0.0, 30.0, -0.0, 15.0)))
+        self.assertTrue(geo.str(geo.dm(y)).endswith("'W"))
+        self.assertIn("'S", geo.str(geo.dm(y)))
+
     def test_pos(self):
         self.assertEqual(list(map(round, geo.pos([1, 103, 20]))), [277438, 110598, 20])
         self.assertEqual(geo.zone([1, 103]), (48, 'N'))
