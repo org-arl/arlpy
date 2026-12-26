@@ -104,6 +104,17 @@ class GeoTestSuite(MyTestCase):
         self.assertEqual(geo.d((0, 30, 0, 15)), (0.5, 0.25))
         self.assertEqual(geo.d((-0.0, 30, -0.0, 15)), y)
 
+    def test_str_south_west(self):
+        self.assertEqual(geo.str((0, -30, 0, -15)), u"0\N{DEGREE SIGN}30.0000'S, 0\N{DEGREE SIGN}15.0000'W")
+        self.assertEqual(geo.str((0, -30, 0, 15, 5)), u"0\N{DEGREE SIGN}30.0000'S, 0\N{DEGREE SIGN}15.0000'E, 5.000m")
+        self.assertEqual(geo.str((0, -30, -36, 0, -15, -18)), u"0\N{DEGREE SIGN}30'36.00\"S, 0\N{DEGREE SIGN}15'18.00\"W")
+        self.assertEqual(geo.str((0, 0, -36, 0, 0, 18, 5)), u"0\N{DEGREE SIGN}0'36.00\"S, 0\N{DEGREE SIGN}0'18.00\"E, 5.000m")
+        self.assertEqual(geo.str((-33, 45, -70, 30)), u"33\N{DEGREE SIGN}45.0000'S, 70\N{DEGREE SIGN}30.0000'W")
+        self.assertEqual(geo.str((-33.75, 70.5)), u"33.750000\N{DEGREE SIGN}S, 70.500000\N{DEGREE SIGN}E")
+        self.assertEqual(geo.str((1, 18, 103, 48)), u"1\N{DEGREE SIGN}18.0000'N, 103\N{DEGREE SIGN}48.0000'E")
+        with self.assertRaises(ValueError):
+            geo.str((1,))
+
     def test_pos(self):
         self.assertEqual(list(map(round, geo.pos([1, 103, 20]))), [277438, 110598, 20])
         self.assertEqual(geo.zone([1, 103]), (48, 'N'))
