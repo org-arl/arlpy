@@ -548,6 +548,15 @@ class BeamformerTestSuite(MyTestCase):
         self.assertEqual(y.shape, (5, 16, 64))
         self.assertArrayEqual(y[:,:,0], np.sqrt(16)*np.ones((5, 16)), precision=0)
         self.assertArrayEqual(y[0,0,:], np.fft.fft(sp.get_window('hann', 64))/np.sqrt(64))
+        self.assertArrayEqual(x, np.ones((5, 1024)))        # input is not modified
+
+    def test_stft_complex(self):
+        x = np.exp(2j*np.pi*np.outer(np.ones(5), np.arange(1024))*3/64)
+        for overlap in [0, 32]:
+            y = bf.stft(x, 64, overlap)
+            z = np.zeros((5, y.shape[1], 64))
+            z[:,:,3] = np.sqrt(64)
+            self.assertArrayEqual(np.abs(y), z, precision=6)
 
     def test_steering_plane_wave(self):
         x = bf.steering_plane_wave(np.linspace(0, 5, 11), 1, 0)
@@ -614,6 +623,8 @@ class BeamformerTestSuite(MyTestCase):
         y1 = signal.pb2bb(y, 8485, 1250, 1000)
         x = bf.broadband(y1, 1000, 16, sd, f0=1250)
         self.assertEqual(np.argmax(x[:,10]), 45)
+        x1 = bf.broadband(y1, 1000, 16, sd, f0=1250, overlap=8)
+        self.assertArrayEqual(x1[:,::2], x, precision=6)
 
     def test_bartlett_beampattern(self):
         sd = bf.steering_plane_wave(np.linspace(0, 5, 11), 1500, np.linspace(-np.pi/2, np.pi/2, 181))
