@@ -443,6 +443,10 @@ class CommsTestSuite(MyTestCase):
         y = comms.modulate(comms.random_data(1000), comms.fsk(2, 4))
         self.assertEqual(len(y), 4000)
         self.assertArrayEqual(np.abs(y), np.ones(4000), precision=4)
+        for m, n in [(2, 4), (4, 8), (8, 8)]:
+            fsk = comms.fsk(m, n)
+            x1 = comms.random_data(1000, m)
+            self.assertArrayEqual(comms.demodulate(comms.modulate(x1, fsk), fsk), x1)
         y = comms.modulate(x, comms.pam(m=4, centered=False))
         z = comms.demodulate(-y, comms.pam(m=4, centered=False))
         self.assertArrayEqual(x, z)
