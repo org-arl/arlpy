@@ -83,4 +83,4 @@ for png export. These should be installed manually, if desired.
 
 * [arlpy home](https://github.com/org-arl/arlpy)
 * [arlpy on PyPi](https://pypi.org/project/arlpy/)
-* [arlpy documentation](https://arlpy.readthedocs.io/en/latest/)
+* [arlpy documentation](https://arlpy.readthedocs.io/en/stable/)
