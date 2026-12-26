@@ -15,7 +15,7 @@ import shutil
 import numpy as np
 import scipy.signal as sp
 
-from .context import utils, geo, uwa, uwapm, signal, comms, bf
+from .context import utils, geo, uwa, uwapm, signal, comms, bf, stable
 
 class MyTestCase(unittest.TestCase):
 
@@ -683,6 +683,25 @@ class BeamformerTestSuite(MyTestCase):
         y1 = signal.pb2bb(y, 8485, 1250, 1000)
         x = bf.broadband(y1, 1000, 16, sd, f0=1250, beamformer=bf.music)
         self.assertEqual(np.argmax(x[:,10]), 45)
+
+class StableTestSuite(MyTestCase):
+
+    def test_rnd(self):
+        t = np.array([0.25, 0.5, 1.0, 2.0])
+        for alpha in [0.5, 0.8, 1.2, 1.5, 1.9]:
+            for beta in [-1, -0.5, 0, 0.5, 1]:
+                x = stable.rnd(alpha, beta, scale=2, loc=3, size=200000)
+                y = np.mean(np.exp(1j*np.outer(t, x)), axis=1)      # empirical characteristic function
+                z = np.exp(3j*t - (2*t)**alpha * (1-1j*beta*np.tan(np.pi*alpha/2)))
+                self.assertLess(np.max(np.abs(y-z)), 0.02)
+
+    def test_rnd_small_skew(self):
+        for alpha in [0.5, 0.8, 1.2, 1.5, 1.9]:
+            np.random.seed(0)
+            x = stable.rnd(alpha, 0, size=1000)
+            np.random.seed(0)
+            y = stable.rnd(alpha, 1e-9, size=1000)
+            np.testing.assert_allclose(x, y, rtol=1e-3, atol=1e-6)
 
 if __name__ == '__main__':
     unittest.main()

@@ -10,3 +10,4 @@ from arlpy import uwapm
 from arlpy import signal
 from arlpy import comms
 from arlpy import bf
+from arlpy import stable
