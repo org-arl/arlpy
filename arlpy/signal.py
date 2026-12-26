@@ -448,7 +448,8 @@ def detect_impulses(x, fs, k=10, tdist=1e-3):
     :param x: real signal
     :param fs: sampling frequency in Hz
     :param k: multiple of MAD for the impulse minimum height (default: 10)
-    :param tdist: minimum time difference between neighbouring impulses in sec (default: 1e-3)
+    :param tdist: minimum time difference between neighbouring impulses in sec (default: 1e-3);
+                  values shorter than one sample period impose no spacing constraint
     :returns: indices and heights of detected impulses
 
     >>> nsamp = 1000
@@ -460,6 +461,6 @@ def detect_impulses(x, fs, k=10, tdist=1e-3):
     """
     env = envelope(x)
     height = _np.median(env)+k*_np.median(_np.abs(env-_np.median(env)))
-    distance = int(tdist*fs)
+    distance = max(1, int(tdist*fs))
     ind_imp, properties = _sig.find_peaks(env, height=height, distance=distance)
     return ind_imp, properties["peak_heights"]
