@@ -73,9 +73,9 @@ for png export. These should be installed manually, if desired.
 @software{arlpy,
   author = {Mandar Chitre and others},
   title = {{arlpy}: ARL Python Tools},
-  version = {1.10.1},
+  version = {1.10.2},
   year = {2026},
-  url = {https://github.com/org-arl/arlpy/tree/v1.10.1}
+  url = {https://github.com/org-arl/arlpy/tree/v1.10.2}
 }
 ```
 
