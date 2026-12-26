@@ -449,7 +449,7 @@ def detect_impulses(x, fs, k=10, tdist=1e-3):
     :param fs: sampling frequency in Hz
     :param k: multiple of MAD for the impulse minimum height (default: 10)
     :param tdist: minimum time difference between neighbouring impulses in sec (default: 1e-3);
-                  values shorter than one sample period impose no spacing constraint
+                  a value shorter than one sample period means no minimum spacing
     :returns: indices and heights of detected impulses
 
     >>> nsamp = 1000
