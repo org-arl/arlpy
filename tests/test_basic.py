@@ -309,6 +309,16 @@ class SignalTestSuite(MyTestCase):
         ind_imp, _ = signal.detect_impulses(x, fs=100000, k=10, tdist=1e-3)
         self.assertArrayEqual(true_ind_imp, ind_imp)
 
+    def test_detect_impulses_short_tdist(self):
+        # tdist shorter than one sample period (including 0) must not raise
+        x = np.zeros(1000)
+        x[[10, 500]] = 1
+        ref_ind, ref_h = signal.detect_impulses(x, fs=1000, k=10, tdist=1e-3)
+        for tdist in (0, 1e-6):
+            ind_imp, h_imp = signal.detect_impulses(x, fs=1000, k=10, tdist=tdist)
+            self.assertArrayEqual(ind_imp, ref_ind)
+            self.assertArrayEqual(h_imp, ref_h)
+
 class CommsTestSuite(MyTestCase):
 
     def test_random_data(self):
