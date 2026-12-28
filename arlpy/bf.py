@@ -35,7 +35,7 @@ def normalize(x, unit_variance=True):
 def stft(x, nfft, overlap=0, window=None):
     """Compute short time Fourier transform (STFT) of array data.
 
-    :param x: passband real timeseries data for multiple sensors (row per sensor)
+    :param x: passband real or baseband complex timeseries data for multiple sensors (row per sensor)
     :param nfft: window length in samples
     :param overlap: number of samples of overlap between windows
     :param window: window function to use (None means rectangular window)
@@ -50,14 +50,14 @@ def stft(x, nfft, overlap=0, window=None):
         x = _np.reshape(x[:,:m], (n, -1, nfft))
     elif overlap > 0 and overlap < nfft:
         p = (m-overlap)//(nfft-overlap)
-        y = _np.empty((n, p, nfft))
+        y = _np.empty((n, p, nfft), dtype=x.dtype)
         for j in range(p):
             y[:,j,:] = x[:,(nfft-overlap)*j:(nfft-overlap)*j+nfft]
         x = y
     else:
         raise ValueError('overlap must be in the range [0,nfft)')
     if window is not None:
-        x *= _sig.get_window(window, nfft)
+        x = x * _sig.get_window(window, nfft)
     x = _np.fft.fft(x, axis=-1) / _np.sqrt(nfft)
     return x
 
