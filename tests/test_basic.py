@@ -498,6 +498,15 @@ class CommsTestSuite(MyTestCase):
                                                             -0.0994, -0.0852, -0.0275,  0.0265,  0.0471,  0.0327,  0.0030, -0.0188, -0.0213,
                                                             -0.0091,  0.0050,  0.0106,  0.0064, -0.0015, -0.0057, -0.0038,  0.0014,  0.0046], precision=4)
 
+    def test_rcosfir_no_rolloff(self):
+        # without excess bandwidth, both filters are sinc pulses
+        x = np.sinc(np.arange(-20, 21)/4)
+        x /= np.sqrt(np.sum(x**2))
+        self.assertArrayEqual(comms.rcosfir(0, 4, 10), x, precision=8)
+        self.assertArrayEqual(comms.rrcosfir(0, 4, 10), x, precision=8)
+        self.assertArrayEqual(comms.rcosfir(1e-6, 4, 10), x, precision=6)
+        self.assertArrayEqual(comms.rrcosfir(1e-6, 4, 10), x, precision=6)
+
     def test_updown_rrc_conversion(self):
         x = comms.upconvert(np.ones(1024), 6, fc=27000, fs=108000)
         self.assertArrayEqual(x[108:-108], np.sqrt(2./6)*np.cos(2*np.pi*27000*signal.time(x,108000))[108:-108], precision=3)

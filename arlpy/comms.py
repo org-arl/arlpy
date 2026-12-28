@@ -443,6 +443,9 @@ def rcosfir(beta, sps, span=None):
         span = 33-int(44*beta) if beta < 0.68 else 4
     delay = int(span*sps/2)
     t = _np.arange(-delay, delay+1, dtype=_np.float64)/sps
+    if beta == 0:
+        b = _np.sinc(t)
+        return b / _sqrt(_np.sum(b**2))
     denom = 1 - (2*beta*t)**2
     eps = _np.finfo(float).eps
     idx1 = _np.nonzero(_np.abs(denom) > _sqrt(eps))
@@ -470,6 +473,9 @@ def rrcosfir(beta, sps, span=None):
         span = 33-int(44*beta) if beta < 0.68 else 4
     delay = int(span*sps/2)
     t = _np.arange(-delay, delay+1, dtype=_np.float64)/sps
+    if beta == 0:
+        b = _np.sinc(t)
+        return b / _sqrt(_np.sum(b**2))
     b = _np.empty_like(t)
     b[delay] = -1/(_pi*sps) * (_pi*(beta-1)-4*beta)
     eps = _np.finfo(float).eps
