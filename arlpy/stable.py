@@ -93,7 +93,7 @@ def rnd(alpha=1.5, beta=0, scale=1, loc=0.0, size=1):
         zeta = beta * _np.tan(_np.pi*alpha/2)
         aphi = alpha * phi
         a1phi = (1-alpha) * phi
-        return loc + scale * (( (_np.sin(aphi)+zeta*_np.cos(aphi))/cosphi * ((_np.cos(a1phi)+zeta*_np.sin(a1phi))) / ((w*cosphi)**((1-alpha)/alpha)) ))
+        return loc + scale * ( (_np.sin(aphi)+zeta*_np.cos(aphi))/cosphi * ((_np.cos(a1phi)+zeta*_np.sin(a1phi))/(w*cosphi))**((1-alpha)/alpha) )
     bphi = _np.pi/2 + beta*phi
     x = 2/_np.pi * (bphi*_np.tan(phi) - beta*_np.log(_np.pi/2*w*cosphi/bphi))
     if alpha != 1:
