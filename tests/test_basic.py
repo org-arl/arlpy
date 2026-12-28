@@ -469,6 +469,12 @@ class CommsTestSuite(MyTestCase):
         x = 10*np.random.normal(0,1,10000) + 10j*np.random.normal(0,1,10000)
         self.assertApproxEqual(20*np.log10(10*np.sqrt(2)/np.std(comms.awgn(x, 6, measured=True)-x)), 6, precision=0)
 
+    def test_awgn_complex_types(self):
+        for dtype in (np.complex64, np.complex128):
+            noise = comms.awgn(np.zeros(10000, dtype=dtype), 6)
+            self.assertApproxEqual(20*np.log10(1/np.std(noise.real)), 9, precision=0)
+            self.assertApproxEqual(20*np.log10(1/np.std(noise.imag)), 9, precision=0)
+
     def test_ser_ber(self):
         x = comms.random_data(1000, m=2)
         self.assertEqual(comms.ser(x, x), 0)
