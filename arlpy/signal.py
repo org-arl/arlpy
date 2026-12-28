@@ -187,7 +187,7 @@ def bb2pb(x, fd, fc, fs=None, axis=-1):
         fs = fd
     else:
         y = _sig.resample_poly(_np.asarray(x, dtype=_np.complex128), fs, fd, axis=axis)
-    osc = _np.sqrt(2)*_np.exp(2j*_np.pi*fc*time(y,fs))
+    osc = _np.sqrt(2)*_np.exp(2j*_np.pi*fc*time(y.shape[axis],fs))
     y *= _utils.broadcastable_to(osc, y.shape, axis)
     return y.real
 
@@ -270,7 +270,8 @@ def lfilter0(b, a, x, axis=-1):
     ndx = _np.argmin(_np.abs(w))
     d = int(round(g[ndx]))
     x = _np.apply_along_axis(lambda a: _np.pad(a, (0, d), 'constant'), axis, x)
-    y = _sig.lfilter(b, a, x, axis)[d:]
+    y = _sig.lfilter(b, a, x, axis)
+    y = _np.apply_along_axis(lambda a: a[d:], axis, y)
     return y
 
 def _lfilter_gen(b, a):
