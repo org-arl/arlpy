@@ -276,6 +276,13 @@ class SignalTestSuite(MyTestCase):
         self.assertLess(10*np.log10(np.mean(d*np.conj(d))), -25)
         self.assertArrayEqual(d, np.zeros_like(d), precision=1)
 
+    def test_bb2pb_several_signals(self):
+        x = np.random.normal(0, 1, (3, 100)) + 1j*np.random.normal(0, 1, (3, 100))
+        for fs in (None, 72000):
+            y = np.array([signal.bb2pb(xi, 18000, 27000, fs) for xi in x])
+            self.assertArrayEqual(signal.bb2pb(x, 18000, 27000, fs), y, precision=6)
+            self.assertArrayEqual(signal.bb2pb(x.T, 18000, 27000, fs, axis=0), y.T, precision=6)
+
     def test_mfilter(self):
         x = np.random.normal(0, 1, 1000)
         y = signal.mfilter(x, np.pad(x, 10, 'constant'))
@@ -288,6 +295,13 @@ class SignalTestSuite(MyTestCase):
         x = np.random.normal(0, 1, 1000)
         hb = np.array([0, 0, 1, 0], dtype=np.float64)
         self.assertArrayEqual(x, signal.lfilter0(hb, 1, x))
+
+    def test_lfilter0_several_signals(self):
+        x = np.random.normal(0, 1, (3, 1000))
+        for hb, ha in ((sp.firwin(31, 0.5), 1), sp.iirfilter(2, 0.3, btype='lowpass')):
+            y = np.array([signal.lfilter0(hb, ha, xi) for xi in x])
+            self.assertArrayEqual(signal.lfilter0(hb, ha, x), y, precision=6)
+            self.assertArrayEqual(signal.lfilter0(hb, ha, x.T, axis=0), y.T, precision=6)
 
     def test_lfilter_gen(self):
         x = np.random.normal(0, 1, 1000)
