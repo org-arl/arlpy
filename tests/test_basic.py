@@ -17,6 +17,7 @@ import shutil
 import stat
 import struct
 import tempfile
+import warnings
 import numpy as np
 import pandas as pd
 import scipy.signal as sp
@@ -281,6 +282,21 @@ class PlotTestSuite(MyTestCase):
             plot.hlines(3, hold=True)
             plot.hlines([4, 5])
         self.assertEqual(show.call_count, 4)
+
+    def test_markers(self):
+        with mock.patch('bokeh.plotting.show') as show, warnings.catch_warnings():
+            warnings.simplefilter('error')
+            for marker in ['.', 'o', 's', '*', 'x', '+', 'd', '^']:
+                plot.scatter([1, 2, 3], [4, 5, 6], marker=marker)
+                plot.plot([1, 2, 3], marker=marker, filled=True)
+        self.assertEqual(show.call_count, 16)
+
+    def test_iqplot(self):
+        with mock.patch('bokeh.plotting.show') as show:
+            plot.iqplot(comms.psk(8))
+            plot.iqplot(comms.psk(4), labels=['00', '01', '11', '10'])
+            plot.iqplot(comms.psk(4), labels=True, size='10pt')
+        self.assertEqual(show.call_count, 3)
 
 class DataFileTestSuite(MyTestCase):
 

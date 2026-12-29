@@ -33,6 +33,8 @@ _figsize = (600, 400)
 _color = 0
 _notebook = False
 _disable_js = False
+_markers = {'.': 'circle', 'o': 'circle', 's': 'square', '*': 'asterisk', 'x': 'x', '+': 'cross', 'd': 'diamond', '^': 'triangle'}
+
 _using_js = False
 _interactive = True
 _static_images = False
@@ -446,21 +448,8 @@ def scatter(x, y, marker='.', filled=False, size=6, color=None, title=None, xlab
     if marker == '.':
         kwargs['size'] = kwargs['size']/2
         kwargs['fill_color'] = color
-        _figure.circle(x, y, **kwargs)
-    elif marker == 'o':
-        _figure.circle(x, y, **kwargs)
-    elif marker == 's':
-        _figure.square(x, y, **kwargs)
-    elif marker == '*':
-        _figure.asterisk(x, y, **kwargs)
-    elif marker == 'x':
-        _figure.x(x, y, **kwargs)
-    elif marker == '+':
-        _figure.cross(x, y, **kwargs)
-    elif marker == 'd':
-        _figure.diamond(x, y, **kwargs)
-    elif marker == '^':
-        _figure.triangle(x, y, **kwargs)
+    if marker in _markers:
+        _figure.scatter(x, y, marker=_markers[marker], **kwargs)
     elif marker is not None:
         _warnings.warn('Bad marker type: '+marker)
     if not hold and not _hold:
@@ -732,6 +721,8 @@ def iqplot(data, marker='.', color=None, labels=None, filled=False, size=None, t
             labels = range(len(data))
         if color is None:
             color = 'black'
+        if size is None:
+            size = '8pt'
         plot([0], [0], hold=True)
         for i in range(len(data)):
             text(data[i].real, data[i].imag, str(labels[i]), color=color, size=size, hold=True if i < len(data)-1 else hold)
