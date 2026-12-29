@@ -333,10 +333,9 @@ def music(x, fc, sd, nsignals=1, complex_output=False):
             R += _np.random.normal(0, _np.max(_np.abs(R))/1000000, R.shape)
         A, B = _np.linalg.eigh(R)
         idx = A.argsort()[::-1]
-        lmbd = A[idx] # Sorted vector of eigenvalues
-        B = B[:, idx] # Eigenvectors rearranged accordingly
-        En = B[:, nsignals:len(B)] # Noise eigenvectors
-        V = _np.matmul(En,En.conj().T)#En.conj().dot(En)#
+        B = B[:, idx]
+        En = B[:, nsignals:len(B)]
+        V = _np.matmul(En,En.conj().T)
         w = _np.array([V.dot(a[j])/(a[j].conj().dot(V).dot(a[j])) for j in range(a.shape[0])])
         return w.conj().dot(x)
     else:
@@ -345,9 +344,8 @@ def music(x, fc, sd, nsignals=1, complex_output=False):
             R += _np.random.normal(0, _np.max(_np.abs(R))/1000000, R.shape)
         A, B = _np.linalg.eigh(R)
         idx = A.argsort()[::-1]
-        lmbd = A[idx] # Sorted vector of eigenvalues
-        B = B[:, idx] # Eigenvectors rearranged according to eigenvalues
-        En = B[:, nsignals:len(B)] # Noise eigenvectors
+        B = B[:, idx]
+        En = B[:, nsignals:len(B)]
         V = _np.matmul(En,En.conj().T)
         return _np.array([1.0/a[j].conj().dot(V).dot(a[j]).real for j in range(a.shape[0])])
 

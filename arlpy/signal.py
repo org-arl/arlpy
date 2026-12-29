@@ -124,7 +124,7 @@ def mseq(spec, n=None):
             26: [20,24,25,26], 27: [22,25,26,27], 28: [25,28],       29: [27,29],
             30: [7,28,29,30]
         }
-        spec = list(map(lambda x: x-1, known_specs[spec]))  # convert to base 0 taps
+        spec = list(map(lambda x: x-1, known_specs[spec]))
     spec.sort(reverse=True)
     m = spec[0]+1
     if n is None:

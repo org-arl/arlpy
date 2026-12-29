@@ -33,7 +33,6 @@ import matplotlib.pyplot as _pyplt
 import matplotlib.cm as _cm
 import bokeh as _bokeh
 
-# constants
 linear = 'linear'
 spline = 'spline'
 curvilinear = 'curvilinear'
@@ -603,7 +602,6 @@ def pyplot_env(env, surface_color='dodgerblue', bottom_color='peru', tx_color='o
         _pyplt.plot([min_x, max_x], [0, 0], color=surface_color, **kwargs)
         _pyplt.xlabel(xlabel)
         _pyplt.ylabel('Depth (m)')
-        print(min_x, mgn_x, max_x, mgn_x)
         _pyplt.xlim([min_x - mgn_x, max_x + mgn_x])
         _pyplt.ylim([-max_y - mgn_y, -min_y + mgn_y])
     else:
@@ -621,7 +619,6 @@ def pyplot_env(env, surface_color='dodgerblue', bottom_color='peru', tx_color='o
         s = env['depth']
         _pyplt.plot(s[:, 0] / divisor, -s[:, 1], color=bottom_color, **kwargs)
     txd = env['tx_depth']
-    # print(txd, [0]*_np.size(txd))
     _pyplt.plot([0] * _np.size(txd), -txd, marker='*', markersize=6, color=tx_color, **kwargs)
     if rx_plot is None:
         rx_plot = _np.size(env['rx_depth']) * _np.size(env['rx_range']) < 2000
@@ -783,7 +780,6 @@ def pyplot_transmission_loss(tloss, env=None, **kwargs):
     x_mesh, ymesh = _np.meshgrid(_np.linspace(xr[0], xr[1], trans_loss.shape[1]),
                                  _np.linspace(yr[0], yr[1], trans_loss.shape[0]))
     trans_loss = trans_loss.reshape(-1)
-    # print(trans_loss.shape)
     if "vmin" in kwargs.keys():
         trans_loss[trans_loss < kwargs["vmin"]] = kwargs["vmin"]
     if "vmax" in kwargs.keys():
@@ -831,8 +827,6 @@ def _select_model(env, task, model):
         if mm.supports(env, task):
             return (m[0], mm)
     raise ValueError('No suitable propagation model available')
-
-### Bellhop propagation model ###
 
 class _Bellhop:
 
@@ -923,8 +917,6 @@ class _Bellhop:
             self._print(fh, "/")
 
     def _create_env_file(self, env, taskcode, fname_base=None):
-
-        # get env file name
         if fname_base is not None:
             fname = fname_base+'.env'
             fh = _os.open(_os.path.abspath(fname), _os.O_WRONLY | _os.O_CREAT | _os.O_TRUNC)

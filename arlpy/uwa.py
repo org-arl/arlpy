@@ -183,7 +183,7 @@ def bubble_resonance(radius, depth=0.0, gamma = 1.4, p0 = 1.013e5, rho_water = 1
     >>> arlpy.uwa.bubble_resonance(100e-6)
     32465.56
     """
-    g = 9.80665 #acceleration due to gravity
+    g = 9.80665
     p_air = p0 + rho_water*g*depth
     return 1/(2*_np.pi*radius)*_np.sqrt(3*gamma*p_air/rho_water)
 

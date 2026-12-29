@@ -15,7 +15,6 @@ import scipy.signal as _sp
 from numpy import pi as _pi, sin as _sin, cos as _cos, sqrt as _sqrt
 from arlpy.signal import time as _time
 
-# set up population count table for fast BER computation
 _MAX_M = 64
 _popcount = _np.empty(_MAX_M, dtype=_np.int64)
 for _i in range(_MAX_M):

@@ -577,7 +577,7 @@ class BeamformerTestSuite(MyTestCase):
         self.assertEqual(y.shape, (5, 16, 64))
         self.assertArrayEqual(y[:,:,0], np.sqrt(16)*np.ones((5, 16)), precision=0)
         self.assertArrayEqual(y[0,0,:], np.fft.fft(sp.get_window('hann', 64))/np.sqrt(64))
-        self.assertArrayEqual(x, np.ones((5, 1024)))        # input is not modified
+        self.assertArrayEqual(x, np.ones((5, 1024)))
 
     def test_stft_complex(self):
         x = np.exp(2j*np.pi*np.outer(np.ones(5), np.arange(1024))*3/64)
@@ -630,9 +630,7 @@ class BeamformerTestSuite(MyTestCase):
         t = np.arange(fs)/fs
         x = np.array([np.cos(2*np.pi*fc*(t-d)) for d in sd[1]])
         x1 = np.array([np.exp(2j*np.pi*fc*(t[:48]-d)) for d in sd[1]])
-        # a rectangular window is the same as no shading
         np.testing.assert_allclose(bf.delay_and_sum(x, fs, sd, 'boxcar'), bf.delay_and_sum(x, fs, sd))
-        # the power is the same as with the frequency-domain beamformer (half for a real signal)
         for shading in [None, 'boxcar', 'hann', 'hamming']:
             y = bf.delay_and_sum(x, fs, sd, shading)
             np.testing.assert_allclose(np.mean(y[1]**2), bf.bartlett(x1, fc, sd, shading)[1]/2, rtol=0.01)
@@ -744,9 +742,9 @@ class StableTestSuite(MyTestCase):
         for alpha in [0.5, 0.8, 1.2, 1.5, 1.9]:
             for beta in [-1, -0.5, 0, 0.5, 1]:
                 x = stable.rnd(alpha, beta, scale=2, loc=3, size=200000)
-                y = np.mean(np.exp(1j*np.outer(t, x)), axis=1)      # empirical characteristic function
-                z = np.exp(3j*t - (2*t)**alpha * (1-1j*beta*np.tan(np.pi*alpha/2)))
-                self.assertLess(np.max(np.abs(y-z)), 0.02)
+                empirical_cf = np.mean(np.exp(1j*np.outer(t, x)), axis=1)
+                cf = np.exp(3j*t - (2*t)**alpha * (1-1j*beta*np.tan(np.pi*alpha/2)))
+                self.assertLess(np.max(np.abs(empirical_cf-cf)), 0.02)
 
     def test_rnd_small_skew(self):
         for alpha in [0.5, 0.8, 1.2, 1.5, 1.9]:
