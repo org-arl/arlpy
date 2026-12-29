@@ -10,9 +10,14 @@
 
 import unittest
 from unittest import mock
+import contextlib
+import io
 import os
 import shutil
+import stat
+import tempfile
 import numpy as np
+import pandas as pd
 import scipy.signal as sp
 
 from .context import utils, geo, uwa, uwapm, signal, comms, bf, stable
@@ -217,6 +222,42 @@ class UwapmTestSuite(MyTestCase):
     def test_no_models(self):
         with mock.patch.dict(os.environ, {"PATH": ""}):
             self.assertEqual(uwapm.models(), [])
+
+    def test_bellhop_not_found(self):
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"PATH": ""}), contextlib.redirect_stdout(out):
+            arrivals = uwapm.compute_arrivals(uwapm.create_env2d(), model='bellhop')
+        self.assertIsNone(arrivals)
+        self.assertIn('Unable to run bellhop.exe', out.getvalue())
+
+    @unittest.skipIf(os.name == 'nt', 'needs a POSIX shell')
+    def test_bellhop_failure_output(self):
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            fname = os.path.join(d, 'bellhop.exe')
+            with open(fname, 'w') as f:
+                f.write('#!/bin/sh\necho cannot start\nexit 3\n')
+            os.chmod(fname, stat.S_IRWXU)
+            with mock.patch.dict(os.environ, {"PATH": d}), contextlib.redirect_stdout(out):
+                arrivals = uwapm.compute_arrivals(uwapm.create_env2d(), model='bellhop')
+        self.assertIsNone(arrivals)
+        self.assertIn('Bellhop exited with code 3', out.getvalue())
+        self.assertIn('[BELLHOP] cannot start', out.getvalue())
+
+    def test_arrivals_to_impulse_response(self):
+        arrivals = pd.DataFrame({
+            'time_of_arrival': [0.1, 0.10001, 0.2],
+            'arrival_amplitude': [0.5, 0.25j, -1.0]
+        })
+        ir = uwapm.arrivals_to_impulse_response(arrivals, fs=1000)
+        self.assertEqual(len(ir), 101)
+        self.assertEqual(ir[0], 0.5+0.25j)
+        self.assertEqual(ir[100], -1.0)
+        self.assertEqual(np.count_nonzero(ir), 2)
+        ir = uwapm.arrivals_to_impulse_response(arrivals, fs=1000, abs_time=True)
+        self.assertEqual(len(ir), 201)
+        self.assertEqual(ir[100], 0.5+0.25j)
+        self.assertEqual(ir[200], -1.0)
 
     def test_incoherent_pressure_is_positive(self):
         if shutil.which("bellhop.exe") is None:

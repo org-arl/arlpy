@@ -26,6 +26,7 @@ import numpy as _np
 from scipy import interpolate as _interp
 import pandas as _pd
 from tempfile import mkstemp as _mkstemp
+from shutil import which as _which
 from struct import unpack as _unpack
 from sys import float_info as _fi
 import arlpy.plot as _plt
@@ -93,28 +94,54 @@ def create_env2d(**kv):
 
     >>> import arlpy.uwapm as pm
     >>> env = pm.create_env2d(depth=[[0,20], [300,10], [500,18], [1000,15]])
+
+    All parameters are in SI units, and are converted to the units that the propagation
+    model needs:
+
+    * `name`: name of the environment
+    * `type`: `'2D'`
+    * `frequency`: frequency (Hz)
+    * `soundspeed`: sound speed (m/s), or a profile as described above (depths in m)
+    * `soundspeed_interp`: `spline` or `linear`
+    * `bottom_soundspeed`: sound speed in the seabed (m/s)
+    * `bottom_density`: density of the seabed (kg/m³)
+    * `bottom_absorption`: absorption in the seabed (dB/wavelength)
+    * `bottom_roughness`: RMS roughness of the seabed (m)
+    * `surface`: surface profile as a Nx2 array of (range, surface depth) in m, or `None`
+      for a flat surface
+    * `surface_interp`: `curvilinear` or `linear`
+    * `tx_depth`: transmitter depth (m)
+    * `tx_directionality`: transmitter beam pattern as a Nx2 array of (angle in degrees,
+      level in dB), or `None` for an omnidirectional transmitter
+    * `rx_depth`: receiver depth (m)
+    * `rx_range`: receiver range (m)
+    * `depth`: water depth (m), or a bathymetry as described above (ranges and depths in m)
+    * `depth_interp`: `curvilinear` or `linear`
+    * `min_angle`: minimum beam launch angle (degrees)
+    * `max_angle`: maximum beam launch angle (degrees)
+    * `nbeams`: number of beams (0 to select automatically)
     """
     env = {
         'name': 'arlpy',
-        'type': '2D',                   # 2D/3D
-        'frequency': 25000,             # Hz
-        'soundspeed': 1500,             # m/s
-        'soundspeed_interp': spline,    # spline/linear
-        'bottom_soundspeed': 1600,      # m/s
-        'bottom_density': 1600,         # kg/m^3
-        'bottom_absorption': 0.1,       # dB/wavelength
-        'bottom_roughness': 0,          # m (rms)
-        'surface': None,                # surface profile
-        'surface_interp': linear,       # curvilinear/linear
-        'tx_depth': 5,                  # m
-        'tx_directionality': None,      # [(deg, dB)...]
-        'rx_depth': 10,                 # m
-        'rx_range': 1000,               # m
-        'depth': 25,                    # m
-        'depth_interp': linear,         # curvilinear/linear
-        'min_angle': -80,               # deg
-        'max_angle': 80,                # deg
-        'nbeams': 0                     # number of beams (0 = auto)
+        'type': '2D',
+        'frequency': 25000,
+        'soundspeed': 1500,
+        'soundspeed_interp': spline,
+        'bottom_soundspeed': 1600,
+        'bottom_density': 1600,
+        'bottom_absorption': 0.1,
+        'bottom_roughness': 0,
+        'surface': None,
+        'surface_interp': linear,
+        'tx_depth': 5,
+        'tx_directionality': None,
+        'rx_depth': 10,
+        'rx_range': 1000,
+        'depth': 25,
+        'depth_interp': linear,
+        'min_angle': -80,
+        'max_angle': 80,
+        'nbeams': 0
     }
     for k, v in kv.items():
         if k not in env.keys():
@@ -433,6 +460,8 @@ def arrivals_to_impulse_response(arrivals, fs, abs_time=False):
     If `abs_time` is set to True, the impulse response is placed such that
     the zero time corresponds to the time of transmission of signal.
 
+    Arrivals that fall on the same sample are added.
+
     >>> import arlpy.uwapm as pm
     >>> env = pm.create_env2d()
     >>> arrivals = pm.compute_arrivals(env)
@@ -443,7 +472,7 @@ def arrivals_to_impulse_response(arrivals, fs, abs_time=False):
     ir = _np.zeros(irlen, dtype=_np.complex128)
     for _, row in arrivals.iterrows():
         ndx = int(_np.round((row.time_of_arrival.real-t0)*fs))
-        ir[ndx] = row.arrival_amplitude
+        ir[ndx] += row.arrival_amplitude
     return ir
 
 def plot_arrivals(arrivals, dB=False, color='blue', **kwargs):
@@ -840,10 +869,10 @@ class _Bellhop:
         _os.close(fh)
         fname_base = fname[:-4]
         self._unlink(fname_base+'.env')
-        rv = self._bellhop(fname_base)
+        result = self._bellhop(fname_base)
         self._unlink(fname_base+'.prt')
         self._unlink(fname_base+'.log')
-        return rv
+        return result is not None
 
     def run(self, env, task, debug=False, fname_base=None):
         taskmap = {
@@ -860,7 +889,12 @@ class _Bellhop:
 
         fname_base = self._create_env_file(env, taskmap[task][0], fname_base)
         results = None
-        if self._bellhop(fname_base):
+        result = self._bellhop(fname_base)
+        if result is not None:
+            if result.returncode != 0:
+                print('[WARN] Bellhop exited with code %d' % (result.returncode))
+                for s in result.stdout.decode(errors='replace').splitlines():
+                    print('[BELLHOP] ' + s)
             err = self._check_error(fname_base)
             if err is not None:
                 print(err)
@@ -869,6 +903,8 @@ class _Bellhop:
                     results = taskmap[task][1](fname_base)
                 except FileNotFoundError:
                     print('[WARN] Bellhop did not generate expected output file')
+        else:
+            print('[WARN] Unable to run bellhop.exe, check that it is on the PATH')
         if debug:
             print('[DEBUG] Bellhop working files: '+fname_base+'.*')
         elif fname_flag:
@@ -887,15 +923,15 @@ class _Bellhop:
         return results
 
     def _bellhop(self, *args):
+        if _which('bellhop.exe') is None:
+            return None
         try:
-            result = _proc.run(f'bellhop.exe {" ".join(list(args))}', 
+            result = _proc.run(f'bellhop.exe {" ".join(list(args))}',
                         stderr=_proc.STDOUT, stdout=_proc.PIPE,
                         shell=True)
-            if result.returncode == 127:
-                return False
         except OSError:
-            return False
-        return True
+            return None
+        return None if result.returncode == 127 else result
 
     def _unlink(self, f):
         try:

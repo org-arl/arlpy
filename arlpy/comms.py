@@ -175,7 +175,7 @@ def psk(m=2, phase0=None, gray=True):
     array([1+0j, -1+0j])
     >>> arlpy.comms.psk(4)
     array([0.707+0.707j, -0.707+0.707j, 0.707-0.707j, -0.707-0.707j])
-    >>> arlpy.comms.iqplot(arlpy.comms.psk(4))
+    >>> arlpy.plot.iqplot(arlpy.comms.psk(4))
     """
     if phase0 is None:
         phase0 = _pi/4 if m == 4 else 0
@@ -195,7 +195,7 @@ def qam(m=16, gray=True):
     :param gray: True to use Gray coding, False otherwise
 
     >>> import arlpy
-    >>> arlpy.comms.iqplot(arlpy.comms.qam(16))
+    >>> arlpy.plot.iqplot(arlpy.comms.qam(16))
     """
     n = int(_sqrt(m))
     if n*n != m:
