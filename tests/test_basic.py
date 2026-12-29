@@ -624,6 +624,19 @@ class BeamformerTestSuite(MyTestCase):
         self.assertEqual(x.shape, (181, z.shape[0]-2*int(np.rint(2.5/1500*84850))))
         self.assertEqual((x**2).sum(axis=-1).argmax(), 45)
 
+    def test_delay_and_sum_shading(self):
+        fs, fc = 48000, 1000
+        sd = bf.steering_plane_wave(np.linspace(0, 5, 11), 1500, np.array([0, np.pi/6]))
+        t = np.arange(fs)/fs
+        x = np.array([np.cos(2*np.pi*fc*(t-d)) for d in sd[1]])
+        x1 = np.array([np.exp(2j*np.pi*fc*(t[:48]-d)) for d in sd[1]])
+        # a rectangular window is the same as no shading
+        np.testing.assert_allclose(bf.delay_and_sum(x, fs, sd, 'boxcar'), bf.delay_and_sum(x, fs, sd))
+        # the power is the same as with the frequency-domain beamformer (half for a real signal)
+        for shading in [None, 'boxcar', 'hann', 'hamming']:
+            y = bf.delay_and_sum(x, fs, sd, shading)
+            np.testing.assert_allclose(np.mean(y[1]**2), bf.bartlett(x1, fc, sd, shading)[1]/2, rtol=0.01)
+
     def test_bartlett(self):
         sd = bf.steering_plane_wave(np.linspace(0, 5, 11), 1500, np.linspace(-np.pi/2, np.pi/2, 181))
         x = bf.bartlett(np.ones(11), 1500, sd)
