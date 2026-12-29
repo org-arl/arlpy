@@ -43,7 +43,7 @@ def get_data_length(filename):
         return 0
     with open(filename, 'rb') as f:
         hdr = _np.fromfile(f, dtype=_np.dtype('>i4'), count=1)
-    return (statinfo.st_size-hdr[0])//_framelen
+    return (statinfo.st_size-int(hdr[0]))//_framelen
 
 def get_data(filename, channel=None, start=0, length=None, detrend=None):
     """Load selected data from HiDAQ recording.
@@ -63,7 +63,7 @@ def get_data(filename, channel=None, start=0, length=None, detrend=None):
         length = get_data_length(filename)-start
     with open(filename, 'rb') as f:
         hdr = _np.fromfile(f, dtype=_np.dtype('>i4'), count=1)
-        f.seek(hdr[0]+start*_framelen, _os.SEEK_SET)
+        f.seek(int(hdr[0])+start*_framelen, _os.SEEK_SET)
         data = _np.fromfile(f, dtype=_np.dtype('>i2'), count=_channels*length)
     data = _np.reshape(data, [length,_channels])
     data = _np.take(data, channel, axis=1).astype(_np.float64)

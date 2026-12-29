@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 import scipy.signal as sp
 
-from .context import utils, geo, uwa, uwapm, signal, comms, bf, stable, dtla, hidaq, romanis
+from .context import utils, geo, uwa, uwapm, signal, comms, bf, stable, plot, dtla, hidaq, romanis
 
 class MyTestCase(unittest.TestCase):
 
@@ -267,6 +267,20 @@ class UwapmTestSuite(MyTestCase):
         p = np.asarray(uwapm.compute_transmission_loss(env, mode=uwapm.incoherent))
         self.assertTrue(np.all(p.real > 0))
         self.assertTrue(np.all(p.imag == 0))
+
+class PlotTestSuite(MyTestCase):
+
+    def test_plot_data_types(self):
+        with mock.patch('bokeh.plotting.show') as show:
+            plot.plot([1, 2, 3])
+            plot.plot(np.arange(5), np.arange(5, dtype=np.float32))
+            plot.scatter([1, 2, 3], (4, 5, 6))
+            plot.plot([0, 20], [0, 10], hold=True)
+            plot.vlines(7, hold=True)
+            plot.vlines([12, 15], hold=True)
+            plot.hlines(3, hold=True)
+            plot.hlines([4, 5])
+        self.assertEqual(show.call_count, 4)
 
 class DataFileTestSuite(MyTestCase):
 
