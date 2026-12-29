@@ -134,7 +134,7 @@ def delay_and_sum(x, fs, sd, shading=None):
         s = _np.ones(sd.shape[1])/_np.sqrt(sd.shape[1])
     else:
         s = _sig.get_window(shading, sd.shape[1])
-        s /= _np.sqrt(_np.mean(s**2))
+        s /= _np.sqrt(_np.sum(s**2))
     bfo = _np.zeros((sd.shape[0], x.shape[1]))
     left = right = 0
     for j in range(sd.shape[0]):
