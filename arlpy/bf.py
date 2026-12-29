@@ -8,7 +8,16 @@
 #
 ##############################################################################
 
-"""Array signal processing / beamforming toolbox."""
+"""Array signal processing / beamforming toolbox.
+
+All beamformers in this toolbox use weights of unit norm: for an array of N sensors,
+steering vectors are scaled by 1/sqrt(N), and shading windows are scaled to keep the
+norm at 1. Spatially white noise therefore keeps its per-sensor power at the beamformer
+output, and a signal from the steering direction gains a factor of N in power (less
+with shading). For example, with 10 sensors, white noise of power 1 per sensor comes
+out with power 1, and an on-beam signal of power 1 per sensor comes out with power 10.
+To estimate the signal power at a sensor, divide the output power by N.
+"""
 
 import numpy as _np
 import scipy.signal as _sig
@@ -122,6 +131,9 @@ def delay_and_sum(x, fs, sd, shading=None):
     :returns: beamformer timeseries output with time as the last axis, and
               steering directions as the first
 
+    The weights have unit norm, with or without shading, so the output power is
+    on the same scale as the output of :func:`bartlett`.
+
     >>> from arlpy import bf
     >>> import numpy as np
     >>> # timeseries array data assumed to be loaded in x
@@ -171,6 +183,10 @@ def bartlett(x, fc, sd, shading=None, complex_output=False):
     :param shading: window function to use for array shading (None means no shading)
     :param complex_output: True for complex signal, False for beamformed power
     :returns: beamformer output averaged across time
+
+    The weights have unit norm, with or without shading. White noise keeps its
+    per-sensor power, and without shading, a signal from the steering direction
+    gains a factor of N in power (sqrt(N) in amplitude) for N sensors.
 
     >>> from arlpy import bf
     >>> import numpy as np
@@ -243,6 +259,11 @@ def capon(x, fc, sd, complex_output=False):
     :param complex_output: True for complex signal, False for beamformed power
     :returns: beamformer output averaged across time
 
+    The output is on the same scale as the output of :func:`bartlett`: the response
+    to a signal from the steering direction is sqrt(N) in amplitude for N sensors,
+    and not 1 as in the usual distortionless form. Divide the output power by N
+    (or the complex output by sqrt(N)) to get the distortionless form.
+
     >>> from arlpy import bf
     >>> import numpy as np
     >>> # narrowband (1 kHz) timeseries array data assumed to be loaded in x
@@ -288,6 +309,9 @@ def music(x, fc, sd, nsignals=1, complex_output=False):
     :param nsignals: number of signal eigenvectors (rest are considered noise)
     :param complex_output: True for complex signal, False for beamformed power
     :returns: beamformer output averaged across time
+
+    The power output is a pseudo-spectrum. Its peaks show the directions of the
+    signals, but its values are not signal powers.
 
     >>> from arlpy import bf
     >>> import numpy as np
@@ -345,7 +369,6 @@ def broadband(x, fs, nfft, sd, f0=0, fmin=None, fmax=None, overlap=0, beamformer
 
     :param x: timeseries data for multiple sensors (row per sensor)
     :param fs: sampling rate for array data (Hz)
-    :param c: wave propagation speed (m/s)
     :param nfft: STFT window size
     :param sd: steering delays (s)
     :param f0: carrier frequency (for baseband data) (Hz)
@@ -353,15 +376,18 @@ def broadband(x, fs, nfft, sd, f0=0, fmin=None, fmax=None, overlap=0, beamformer
     :param fmax: maximum frequency to integrate (Hz)
     :param overlap: window overlap for STFT
     :param beamformer: narrowband beamformer to use
-    :returns: beamformer output with steering directions as the first axis, time as the second,
-              and if complex output, fft bins as the third
+    :returns: beamformer output power with steering directions as the first axis, and
+              time as the second
+
+    The output is the energy in each STFT window, summed over the frequency bins. It is
+    `nfft` times the average output power of the narrowband beamformer over that window.
 
     >>> from arlpy import bf
     >>> # passband timeseries array data assumed to be loaded in x, sampled at fs
     >>> # sensor positions assumed to be in pos
     >>> sd = bf.steering_plane_wave(pos, 1500, np.linspace(-np.pi/2, np.pi/2, 181))
-    >>> y = bf.broadband(x, fs, 256, sd, beamformer=capon)
-    >>> y1 = bf.music(x, fs, 256, sd, beamformer=music, nsignals=1)
+    >>> y = bf.broadband(x, fs, 256, sd, beamformer=bf.capon)
+    >>> y1 = bf.broadband(x, fs, 256, sd, beamformer=bf.music, nsignals=1)
     """
     if nfft/fs < (_np.max(sd)-_np.min(sd)):
         raise ValueError('nfft too small for this array')
