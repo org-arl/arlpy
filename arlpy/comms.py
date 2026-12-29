@@ -372,7 +372,7 @@ def awgn(x, snr, measured=False, complex=None):
     signal = _np.std(x) if measured else 1.0
     noise = signal * _np.power(10, -snr/20.0)
     if complex is None:
-        complex = (x.dtype == _np.complex128)
+        complex = _np.iscomplexobj(x)
     if complex:
         noise /= _sqrt(2)
         y = x + _np.random.normal(0, noise, _np.shape(x)) + 1j*_np.random.normal(0, noise, _np.shape(x))
