@@ -24,8 +24,8 @@ def check(filename):
     statinfo = _os.stat(filename)
     if statinfo.st_size >= 2*2*_channels:
         with open(filename, 'rb') as f:
-            data = _np.fromfile(f, dtype=_np.uint16, count=_framelen/2)
-        if data[0] == _magic & data[1] == _magic:
+            data = _np.fromfile(f, dtype=_np.uint16, count=_framelen//2)
+        if data[0] == _magic and data[1] == _magic:
             return True
     return False
 

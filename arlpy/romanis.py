@@ -29,7 +29,7 @@ def _fread(fid, dt=_datatype, length=1, skip=0):
     data = _np.zeros((length))
     k = 0
     while k < length:
-        data[k] = _np.fromfile(fid, dt, 1)
+        data[k] = _np.fromfile(fid, dt, 1)[0]
         fid.seek(skip, 1)
         k += 1
     return data
@@ -86,7 +86,7 @@ def get_data(dirname, start=0, length=None, calib=None, sensor=None):
     header_samples = 2
     
     fid = [None]*files
-    file_size = _np.zeros((files, 1))
+    file_size = _np.zeros(files)
     for j in range(files):
         filename = _os.path.join(dirname, 'DAQ_{}'.format(j+1))
         fid[j] = open(filename, 'rb')
@@ -96,11 +96,11 @@ def get_data(dirname, start=0, length=None, calib=None, sensor=None):
     datalen = min(file_size)
     if any(file_size != datalen):
         _warn.warn('Files are of unequal size')
-    if (datalen%_framelen) is not 0:
+    if datalen%_framelen != 0:
         _warn.warn('File size is not an integral multiple of frame size')
-    datalen = _np.floor(datalen/_framelen)
+    datalen = int(datalen//_framelen)
     start = int(round(start*_fs))      
-    if ((length == None) and (calib == None) and (sensor == None)) or (length == None):
+    if length is None:
         length = datalen - start
     else:
         length = int(round(length*_fs))

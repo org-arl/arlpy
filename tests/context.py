@@ -11,3 +11,6 @@ from arlpy import signal
 from arlpy import comms
 from arlpy import bf
 from arlpy import stable
+from arlpy import dtla
+from arlpy import hidaq
+from arlpy import romanis

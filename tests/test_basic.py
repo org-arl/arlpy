@@ -15,12 +15,13 @@ import io
 import os
 import shutil
 import stat
+import struct
 import tempfile
 import numpy as np
 import pandas as pd
 import scipy.signal as sp
 
-from .context import utils, geo, uwa, uwapm, signal, comms, bf, stable
+from .context import utils, geo, uwa, uwapm, signal, comms, bf, stable, dtla, hidaq, romanis
 
 class MyTestCase(unittest.TestCase):
 
@@ -266,6 +267,55 @@ class UwapmTestSuite(MyTestCase):
         p = np.asarray(uwapm.compute_transmission_loss(env, mode=uwapm.incoherent))
         self.assertTrue(np.all(p.real > 0))
         self.assertTrue(np.all(p.imag == 0))
+
+class DataFileTestSuite(MyTestCase):
+
+    def test_dtla(self):
+        frames = np.zeros((100, 26), dtype=np.uint16)
+        frames[:,:2] = 0xc0de
+        frames[:,2:] = np.arange(24)*2048
+        with tempfile.TemporaryDirectory() as d:
+            fname = os.path.join(d, 'dtla.dat')
+            frames.tofile(fname)
+            self.assertTrue(dtla.check(fname))
+            self.assertEqual(dtla.get_data_length(fname), 100)
+            x = dtla.get_data(fname, detrend=None)
+            self.assertEqual(x.shape, (100, 24))
+            self.assertArrayEqual(x[0], 5*np.arange(24)/32-2.5)
+            self.assertArrayEqual(dtla.get_data(fname, channel=3, start=10, length=20, detrend=None), (5*3/32-2.5)*np.ones(20))
+            frames[:,1] = 0
+            frames.tofile(fname)
+            self.assertFalse(dtla.check(fname))
+
+    def test_hidaq(self):
+        samples = np.arange(200).reshape((50, 4))
+        with tempfile.TemporaryDirectory() as d:
+            fname = os.path.join(d, 'hidaq.dat')
+            with open(fname, 'wb') as f:
+                f.write(struct.pack('>i', 264))
+                f.write(bytes(260))
+                f.write(samples.astype('>i2').tobytes())
+            self.assertTrue(hidaq.check(fname))
+            self.assertEqual(hidaq.get_data_length(fname), 50)
+            self.assertArrayEqual(hidaq.get_data(fname), samples/2048)
+            self.assertArrayEqual(hidaq.get_data(fname, channel=[1], start=5, length=10), samples[5:15,1]/2048)
+
+    def test_romanis(self):
+        frames = 30
+        with tempfile.TemporaryDirectory() as d:
+            for j in range(8):
+                x = np.zeros((frames, 66), dtype=np.int16)
+                x[:,2:] = 64*j + np.arange(64) + 1000*np.arange(frames)[:,np.newaxis]
+                x.tofile(os.path.join(d, 'DAQ_%d'%(j+1)))
+            self.assertApproxEqual(romanis.get_data_length(d), frames/196000)
+            x = romanis.get_data(d)
+            self.assertEqual(x.shape, (frames, 508))
+            self.assertArrayEqual(x[0], np.arange(508))
+            self.assertArrayEqual(x[:,70], 70 + 1000*np.arange(frames))
+            x = romanis.get_data(d, start=5/196000, length=10/196000)
+            self.assertArrayEqual(x[:,70], 70 + 1000*np.arange(5, 15))
+            x = romanis.get_data(d, length=20/196000, sensor=70)
+            self.assertArrayEqual(x, 70 + 1000*np.arange(20)[:,np.newaxis])
 
 class SignalTestSuite(MyTestCase):
 
