@@ -26,6 +26,9 @@ from .context import utils, geo, uwa, uwapm, signal, comms, bf, stable, plot, dt
 
 class MyTestCase(unittest.TestCase):
 
+    def setUp(self):
+        np.random.seed(0)
+
     def assertApproxEqual(self, x, y, precision=0):
         self.assertEqual(np.round(x, decimals=precision), np.round(y, decimals=precision))
 
