@@ -366,6 +366,7 @@ class UwapmTestSuite(MyTestCase):
         tloss = uwapm._Bellhop()._load_shd(os.path.join(datadir, 'tloss'))
         self.assertEqual(tloss.shape, (3, 4))
         self.assertEqual(list(tloss.index), [5, 10, 15])
+        self.assertEqual(list(tloss.columns), [250, 500, 750, 1000])
         self.assertArrayEqual(20*np.log10(np.abs(tloss)), [[-57.79, -48.18, -47.85, -46.98], [-40.11, -51.54, -41.51, -54.10], [-53.19, -51.03, -53.40, -50.27]], precision=2)
         env = uwapm.create_env2d(frequency=5000, depth=20, tx_depth=5, rx_depth=[5, 10, 15], rx_range=[250, 500, 750, 1000])
         with mock.patch('bokeh.plotting.show') as show:
@@ -377,6 +378,18 @@ class UwapmTestSuite(MyTestCase):
         uwapm.pyplot_transmission_loss(tloss)
         uwapm.pyplot_transmission_loss(tloss, env=env, vmin=-60, vmax=-30)
         pyplot.close('all')
+
+    def test_bellhop_shd_file_with_4_byte_ranges(self):
+        with open(os.path.join(datadir, 'tloss.shd'), 'rb') as f:
+            data = bytearray(f.read())
+        recl, = struct.unpack('i', data[:4])
+        for ranges in [[250, 500, 750, 1000], [2, 4, 8, 16], [0, 0.5, 1, 1.5]]:
+            data[36*recl:36*recl+32] = struct.pack('4f', *ranges) + bytes(16)
+            with tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, 'tloss.shd'), 'wb') as f:
+                    f.write(data)
+                tloss = uwapm._Bellhop()._load_shd(os.path.join(d, 'tloss'))
+            self.assertEqual(list(tloss.columns), ranges)
 
     def test_plot_env(self):
         envs = [uwapm.create_env2d(), self.rich_env(), self.range_dependent_env(),

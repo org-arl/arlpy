@@ -1128,6 +1128,14 @@ class _Bellhop:
                 }))
         return _pd.concat(rays)
 
+    def _unpack_ranges(self, data, n):
+        # newer versions of Bellhop write the receiver ranges as 8-byte reals, and older ones as 4-byte reals
+        if len(data) == 8*n:
+            r = _np.array(_unpack('d'*n, data))
+            if _np.all(_np.isfinite(r)) and _np.all((r == 0) | ((r > 1e-6) & (r < 1e9))) and _np.all(_np.diff(r) >= 0):
+                return tuple(r)
+        return _unpack('f'*n, data[:4*n])
+
     def _load_shd(self, fname_base):
         with open(fname_base+'.shd', 'rb') as f:
             recl, = _unpack('i', f.read(4))
@@ -1143,7 +1151,7 @@ class _Bellhop:
             f.seek(32*recl, 0)
             pos_r_depth = _unpack('f'*nrd, f.read(4*nrd))
             f.seek(36*recl, 0)
-            pos_r_range = _unpack('f'*nrr, f.read(4*nrr))
+            pos_r_range = self._unpack_ranges(f.read(8*nrr), nrr)
             pressure = _np.zeros((nrd, nrr), dtype=_np.complex128)
             for ird in range(nrd):
                 recnum = 10 + ird
