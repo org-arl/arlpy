@@ -1129,6 +1129,29 @@ class BeamformerTestSuite(MyTestCase):
         x1 = bf.broadband(y1, 1000, 16, sd, f0=1250, overlap=8)
         self.assertArrayEqual(x1[:,::2], x, precision=6)
 
+    def test_broadband_real(self):
+        # half of the spectrum of real data gives the same as the whole one
+        fs = 8000
+        rng = np.random.default_rng(1)
+        sd = bf.steering_plane_wave(np.arange(4)*0.05, 1500, np.deg2rad(np.linspace(-90, 90, 7)))
+        nyquist = np.cos(np.pi*np.arange(1008))
+        x = rng.normal(size=(4, 1008)) + 1 + 0.5*nyquist
+        for nfft in (16, 21, 64):
+            for beamformer in (bf.bartlett, bf.capon):
+                y = bf.broadband(x, fs, nfft, sd, beamformer=beamformer)
+                # with a carrier, all frequencies are computed
+                y1 = bf.broadband(x, fs, nfft, sd, f0=1e-9, beamformer=beamformer)
+                np.testing.assert_allclose(y, y1, rtol=1e-6)
+        # energy of a constant and of a tone at half the sampling rate, on one sensor
+        for x in (np.ones(64), nyquist[:64]):
+            y = bf.broadband(x[np.newaxis,:], fs, 16, np.zeros((1, 1)))
+            np.testing.assert_allclose(y, 16)
+        # the highest frequency is in the band when the limits include it
+        y = bf.broadband(nyquist[np.newaxis,:64], fs, 16, np.zeros((1, 1)), fmin=3000)
+        np.testing.assert_allclose(y, 16)
+        y = bf.broadband(nyquist[np.newaxis,:64], fs, 16, np.zeros((1, 1)), fmax=3000)
+        np.testing.assert_allclose(y, 0, atol=1e-12)
+
     def test_bartlett_beampattern(self):
         sd = bf.steering_plane_wave(np.linspace(0, 5, 11), 1500, np.linspace(-np.pi/2, np.pi/2, 181))
         x = bf.bartlett_beampattern(90, 1500, sd)

@@ -389,12 +389,15 @@ def broadband(x, fs, nfft, sd, f0=0, fmin=None, fmax=None, overlap=0, beamformer
     """
     if nfft/fs < (_np.max(sd)-_np.min(sd)):
         raise ValueError('nfft too small for this array')
-    nyq = 2 if f0 == 0 and _np.sum(_np.abs(x.imag)) == 0 else 1
+    passband = f0 == 0 and _np.sum(_np.abs(x.imag)) == 0
+    nbins = nfft//2+1 if passband else nfft
+    # each bin also stands for its negative frequency, except for 0 and fs/2
+    weights = _np.array([2 if passband and 0 < i < nfft/2 else 1 for i in range(nbins)])
     x = stft(x, nfft, overlap)
-    bfo = _np.zeros((sd.shape[0], x.shape[1], nfft//nyq), dtype=_np.complex128)
-    for i in range(nfft//nyq):
-        f = i if i < nfft/2 else i-nfft
+    bfo = _np.zeros((sd.shape[0], x.shape[1], nbins), dtype=_np.complex128)
+    for i in range(nbins):
+        f = i if passband or i < nfft/2 else i-nfft
         f = f0 + f*float(fs)/nfft
         if (fmin is None or f >= fmin) and (fmax is None or f <= fmax):
             bfo[:,:,i] = beamformer(x[:,:,i], f, sd, complex_output=True, **kwargs)
-    return nyq * (_np.abs(bfo)**2).sum(axis=-1)
+    return (weights * _np.abs(bfo)**2).sum(axis=-1)
