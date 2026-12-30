@@ -388,7 +388,7 @@ def plot(x, y=None, fs=None, maxpts=10000, pooling=None, color=None, style='soli
             y = _np.mean(_np.reshape(y[:n*(y.size//n)], (-1, n)), axis=1)
         elif pooling == 'median':
             desc += ', '+pooling+' pooled'
-            y = _np.mean(_np.reshape(y[:n*(y.size//n)], (-1, n)), axis=1)
+            y = _np.median(_np.reshape(y[:n*(y.size//n)], (-1, n)), axis=1)
         else:
             _warnings.warn('Unknown pooling: '+pooling)
             y = y[::n]

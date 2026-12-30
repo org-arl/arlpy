@@ -496,6 +496,7 @@ class PlotTestSuite(MyTestCase):
         self.assertArrayEqual(figures[1].renderers[0].data_source.data['y'], np.max(x.reshape((-1, 20)), axis=1))
         self.assertArrayEqual(figures[2].renderers[0].data_source.data['y'], np.min(x.reshape((-1, 20)), axis=1))
         self.assertArrayEqual(figures[3].renderers[0].data_source.data['y'], np.mean(x.reshape((-1, 20)), axis=1))
+        self.assertArrayEqual(figures[4].renderers[0].data_source.data['y'], np.median(x.reshape((-1, 20)), axis=1))
 
     def test_image(self):
         img = np.random.normal(size=(20, 30))
