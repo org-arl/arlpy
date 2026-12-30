@@ -626,7 +626,6 @@ def pyplot_env(env, surface_color='dodgerblue', bottom_color='peru', tx_color='o
         max_y = env['depth']
     mgn_x = 0.01 * (max_x - min_x)
     mgn_y = 0.1 * (max_y - min_y)
-    oh = _plt.hold()
     if env['surface'] is None:
         _pyplt.plot([min_x, max_x], [0, 0], color=surface_color, **kwargs)
         _pyplt.xlabel(xlabel)
@@ -761,7 +760,6 @@ def pyplot_rays(rays, env=None, invert_colors=False, **kwargs):
     if max(r) - min(r) > 10000:
         divisor = 1000
         xlabel = 'Range (km)'
-    oh = _plt.hold()
     for _, row in rays.iterrows():
         c = _np.abs(row.bottom_bounces) / max_amp
         if invert_colors:
@@ -804,7 +802,6 @@ def pyplot_transmission_loss(tloss, env=None, **kwargs):
     if xr[1] - xr[0] > 10000:
         xr = (min(tloss.columns) / 1000, max(tloss.columns) / 1000)
         xlabel = 'Range (km)'
-    oh = _plt.hold()
     trans_loss = 20 * _np.log10(_fi.epsilon + _np.abs(_np.flipud(_np.array(tloss))))
     x_mesh, ymesh = _np.meshgrid(_np.linspace(xr[0], xr[1], trans_loss.shape[1]),
                                  _np.linspace(yr[0], yr[1], trans_loss.shape[0]))
