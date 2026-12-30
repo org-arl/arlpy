@@ -10,6 +10,7 @@
 
 import unittest
 from unittest import mock
+import base64
 import contextlib
 import io
 import os
@@ -21,13 +22,25 @@ import warnings
 import numpy as np
 import pandas as pd
 import scipy.signal as sp
+import matplotlib.pyplot as pyplot
+import bokeh.models
 
-from .context import utils, geo, uwa, uwapm, signal, comms, bf, stable, plot, dtla, hidaq, romanis
+from .context import utils, geo, uwa, uwapm, signal, comms, bf, stable, plot, dtla, hidaq, romanis, unet
+
+datadir = os.path.join(os.path.dirname(__file__), 'data')
+
+def shown_figures(show):
+    return [c[0][0] for c in show.call_args_list]
 
 class MyTestCase(unittest.TestCase):
 
     def setUp(self):
         np.random.seed(0)
+        w = warnings.catch_warnings()
+        w.__enter__()
+        self.addCleanup(w.__exit__, None, None, None)
+        warnings.simplefilter('error', DeprecationWarning)
+        self.addCleanup(pyplot.close, 'all')
 
     def assertApproxEqual(self, x, y, precision=0):
         self.assertEqual(np.round(x, decimals=precision), np.round(y, decimals=precision))
@@ -84,8 +97,11 @@ class UtilsTestSuite(MyTestCase):
         self.assertArrayEqual(y, [[1],[2],[3]])
 
     def test_progress(self):
-        # no regression test, since this is a display utility function
-        pass
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            steps = list(utils.progress(20, width=10))
+        self.assertEqual(steps, list(range(20)))
+        self.assertEqual(out.getvalue(), '-'*10 + '|\n' + '>'*10 + '\n')
 
 class GeoTestSuite(MyTestCase):
 
@@ -249,6 +265,133 @@ class UwapmTestSuite(MyTestCase):
         self.assertIn('Bellhop exited with code 3', out.getvalue())
         self.assertIn('[BELLHOP] cannot start', out.getvalue())
 
+    def rich_env(self):
+        return uwapm.create_env2d(
+            name='profile', frequency=5000, soundspeed=[[0, 1540], [10, 1530], [20, 1532], [25, 1533]],
+            depth=[[0, 25], [500, 20], [1500, 22]], surface=[[0, 0], [700, 1], [1500, 0.5]],
+            tx_directionality=[[-90, -10], [0, 0], [90, -10]], bottom_soundspeed=1700, bottom_density=1900,
+            bottom_absorption=0.8, bottom_roughness=0.1, tx_depth=5, rx_depth=[5, 10, 15], rx_range=[500, 1000],
+            nbeams=100, min_angle=-45, max_angle=45)
+
+    def range_dependent_env(self):
+        ssp = pd.DataFrame({0: [1540, 1530, 1532, 1533], 100: [1540, 1535, 1530, 1533], 2000: [1530, 1520, 1522, 1525]},
+                           index=[0, 10, 20, 30])
+        return uwapm.create_env2d(name='rangedep', soundspeed=ssp, soundspeed_interp=uwapm.linear,
+                                  depth=[[0, 30], [2000, 30]], depth_interp=uwapm.curvilinear, rx_range=1500)
+
+    def test_create_env2d(self):
+        env = uwapm.create_env2d(depth=40, soundspeed=1540)
+        self.assertEqual((env['depth'], env['soundspeed'], env['frequency']), (40, 1540, 25000))
+        with self.assertRaises(KeyError):
+            uwapm.create_env2d(no_such_parameter=1)
+        with self.assertRaises(ValueError):
+            uwapm.create_env2d(depth=20, tx_depth=30)
+        with self.assertRaises(ValueError):
+            uwapm.create_env2d(depth=[[0, 20], [500, 20]], rx_range=1000)
+        with self.assertRaises(ValueError):
+            uwapm.create_env2d(soundspeed=[[0, 1540], [10, 1530]])
+        env = uwapm.create_env2d(depth=25, soundspeed=[[0, 1540], [10, 1530], [20, 1532], [40, 1536]], soundspeed_interp=uwapm.linear)
+        self.assertArrayEqual(env['soundspeed'], [[0, 1540], [10, 1530], [20, 1532], [25, 1533]])
+
+    def test_print_env(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            uwapm.print_env(self.rich_env())
+            uwapm.print_env(self.range_dependent_env())
+        lines = [s.split(' : ') for s in out.getvalue().splitlines()]
+        self.assertIn(['           frequency', '5000'], lines)
+        self.assertIn(['                name', 'rangedep'], lines)
+
+    def test_bellhop_env_files(self):
+        expected = {'profile': ['.env', '.bty', '.ati', '.sbp'], 'rangedep': ['.env', '.bty', '.ssp']}
+        with tempfile.TemporaryDirectory() as d:
+            for env in [self.rich_env(), self.range_dependent_env()]:
+                uwapm._Bellhop()._create_env_file(env, 'A', os.path.join(d, env['name']))
+                for ext in expected[env['name']]:
+                    with open(os.path.join(d, env['name']+ext)) as f1, open(os.path.join(datadir, env['name']+ext)) as f2:
+                        self.assertEqual(f1.read(), f2.read(), env['name']+ext)
+            self.assertEqual(sorted(os.listdir(d)), sorted(n+ext for n in expected for ext in expected[n]))
+
+    def test_bellhop_arrivals_file(self):
+        arrivals = uwapm._Bellhop()._load_arrivals(os.path.join(datadir, 'arrivals'))
+        self.assertEqual(arrivals.shape, (122, 14))
+        self.assertEqual(arrivals.groupby(['rx_depth_ndx', 'rx_range_ndx']).size().to_dict(), {(0, 0): 20, (0, 1): 42, (1, 0): 22, (1, 1): 38})
+        self.assertEqual(sorted(set(arrivals.rx_depth)), [5, 10])
+        self.assertEqual(sorted(set(arrivals.rx_range)), [500, 1000])
+        self.assertEqual(set(arrivals.tx_depth), {5})
+        first = arrivals[arrivals.rx_range_ndx == 0].time_of_arrival.min()
+        self.assertGreater(first, 500/1540)
+        self.assertLess(first, 1.01*500/1530)
+        self.assertArrayEqual(np.imag(arrivals.complex_time_of_arrival) <= 0, True)
+        self.assertArrayEqual(np.real(arrivals.complex_time_of_arrival), arrivals.time_of_arrival)
+        self.assertLess(np.max(np.abs(arrivals.angle_of_departure)), 30)
+        ir = uwapm.arrivals_to_impulse_response(arrivals[arrivals.rx_range_ndx == 0], fs=48000)
+        self.assertEqual(len(ir), int(np.ceil((arrivals[arrivals.rx_range_ndx == 0].time_of_arrival.max()-arrivals.time_of_arrival.min())*48000))+1)
+        self.assertApproxEqual(np.sum(ir), arrivals[arrivals.rx_range_ndx == 0].arrival_amplitude.sum(), precision=12)
+        with mock.patch('bokeh.plotting.show') as show:
+            uwapm.plot_arrivals(arrivals)
+            uwapm.plot_arrivals(arrivals, dB=True)
+        self.assertEqual(show.call_count, 2)
+        for dB in [False, True]:
+            uwapm.pyplot_arrivals(arrivals, dB=dB)
+            self.assertEqual(len(pyplot.gca().lines), 122 if dB else 123)
+            pyplot.close('all')
+
+    def test_bellhop_rays_file(self):
+        rays = uwapm._Bellhop()._load_rays(os.path.join(datadir, 'rays'))
+        self.assertEqual(rays.shape, (7, 4))
+        self.assertArrayEqual(rays.angle_of_departure, np.linspace(-20, 20, 7), precision=6)
+        self.assertEqual(list(rays.surface_bounces), [3, 2, 1, 0, 1, 1, 2])
+        self.assertEqual(list(rays.bottom_bounces), [3, 2, 1, 0, 1, 2, 3])
+        for ray in rays.ray:
+            self.assertArrayEqual(ray[0], [0, 5])
+            self.assertGreaterEqual(ray[-1,0], 300)
+            self.assertTrue(np.all(ray[:,1] >= 0) and np.all(ray[:,1] <= 20))
+        env = uwapm.create_env2d(frequency=5000, depth=20, tx_depth=5, rx_depth=10, rx_range=300)
+        with mock.patch('bokeh.plotting.show') as show:
+            uwapm.plot_rays(rays)
+            uwapm.plot_rays(rays, env=env, invert_colors=True)
+        f1, f2 = shown_figures(show)
+        self.assertEqual(len(f1.renderers), 7)
+        self.assertGreater(len(f2.renderers), 7)
+        uwapm.pyplot_rays(rays)
+        self.assertEqual(len(pyplot.gca().lines), 7)
+        uwapm.pyplot_rays(rays, env=env, invert_colors=True)
+        pyplot.close('all')
+        with mock.patch('bokeh.plotting.show') as show:
+            plot.plot([1, 2, 3])
+        self.assertEqual(show.call_count, 1)
+
+    def test_bellhop_shd_file(self):
+        tloss = uwapm._Bellhop()._load_shd(os.path.join(datadir, 'tloss'))
+        self.assertEqual(tloss.shape, (3, 4))
+        self.assertEqual(list(tloss.index), [5, 10, 15])
+        self.assertArrayEqual(20*np.log10(np.abs(tloss)), [[-57.79, -48.18, -47.85, -46.98], [-40.11, -51.54, -41.51, -54.10], [-53.19, -51.03, -53.40, -50.27]], precision=2)
+        env = uwapm.create_env2d(frequency=5000, depth=20, tx_depth=5, rx_depth=[5, 10, 15], rx_range=[250, 500, 750, 1000])
+        with mock.patch('bokeh.plotting.show') as show:
+            uwapm.plot_transmission_loss(tloss)
+            uwapm.plot_transmission_loss(tloss, env=env, clim=[-60, -30])
+        f1, f2 = shown_figures(show)
+        self.assertArrayEqual(f1.renderers[0].data_source.data['image'][0], 20*np.log10(np.abs(np.flipud(tloss))), precision=6)
+        self.assertGreater(len(f2.renderers), 1)
+        uwapm.pyplot_transmission_loss(tloss)
+        uwapm.pyplot_transmission_loss(tloss, env=env, vmin=-60, vmax=-30)
+        pyplot.close('all')
+
+    def test_plot_env(self):
+        envs = [uwapm.create_env2d(), self.rich_env(), self.range_dependent_env(),
+                uwapm.create_env2d(soundspeed=[[0, 1540], [10, 1530], [20, 1532], [25, 1533]], soundspeed_interp=uwapm.linear, rx_range=20000)]
+        with mock.patch('bokeh.plotting.show') as show:
+            for env in envs:
+                uwapm.plot_env(env)
+                uwapm.plot_ssp(env)
+        self.assertEqual(show.call_count, 8)
+        for env in envs:
+            uwapm.pyplot_env(env)
+            self.assertGreater(len(pyplot.gca().lines), 2)
+            uwapm.pyplot_ssp(env)
+            pyplot.close('all')
+
     def test_arrivals_to_impulse_response(self):
         arrivals = pd.DataFrame({
             'time_of_arrival': [0.1, 0.10001, 0.2],
@@ -285,6 +428,119 @@ class PlotTestSuite(MyTestCase):
             plot.hlines(3, hold=True)
             plot.hlines([4, 5])
         self.assertEqual(show.call_count, 4)
+
+    def test_plot_options(self):
+        t = np.arange(100)/100
+        with mock.patch('bokeh.plotting.show') as show:
+            plot.plot(t, np.sin(2*np.pi*t), color='red', style='dashed', marker='o', legend='sine', title='Title',
+                      xlabel='Time', ylabel='Value', xlim=[0, 1], ylim=(-2, 2), width=400, height=300)
+            plot.plot(np.arange(1, 100), np.arange(1, 100)**2.0, xtype='log', ytype='log', style=None, marker='x')
+        f1, f2 = shown_figures(show)
+        self.assertEqual(f1.title.text, 'Title')
+        self.assertEqual((f1.width, f1.height), (400, 300))
+        self.assertEqual((f1.xaxis[0].axis_label, f1.yaxis[0].axis_label), ('Time', 'Value'))
+        self.assertEqual((f1.x_range.start, f1.x_range.end, f1.y_range.start, f1.y_range.end), (0, 1, -2, 2))
+        self.assertEqual([type(r.glyph).__name__ for r in f1.renderers], ['Line', 'Scatter'])
+        self.assertEqual(f1.renderers[0].glyph.line_color, 'red')
+        self.assertArrayEqual(f1.renderers[0].data_source.data['y'], np.sin(2*np.pi*t))
+        self.assertEqual(f1.legend[0].items[0].label.value, 'sine')
+        self.assertIsInstance(f2.xaxis[0], bokeh.models.LogAxis)
+        self.assertIsInstance(f2.yaxis[0], bokeh.models.LogAxis)
+        self.assertEqual([type(r.glyph).__name__ for r in f2.renderers], ['Scatter'])
+
+    def test_plot_decimation(self):
+        x = np.random.normal(size=20000)
+        with mock.patch('bokeh.plotting.show') as show:
+            plot.plot(x, fs=1000, maxpts=1000)
+            for pooling in ['max', 'min', 'mean', 'median']:
+                plot.plot(x, fs=1000, maxpts=1000, pooling=pooling)
+        figures = shown_figures(show)
+        self.assertEqual(len(figures), 5)
+        for f in figures:
+            data = f.renderers[0].data_source.data
+            self.assertEqual(len(data['x']), 1000)
+            self.assertEqual(len(data['y']), 1000)
+            self.assertApproxEqual(data['x'][-1], 19.98, precision=6)
+        self.assertArrayEqual(figures[0].renderers[0].data_source.data['y'], x[::20])
+        self.assertArrayEqual(figures[1].renderers[0].data_source.data['y'], np.max(x.reshape((-1, 20)), axis=1))
+        self.assertArrayEqual(figures[2].renderers[0].data_source.data['y'], np.min(x.reshape((-1, 20)), axis=1))
+        self.assertArrayEqual(figures[3].renderers[0].data_source.data['y'], np.mean(x.reshape((-1, 20)), axis=1))
+
+    def test_image(self):
+        img = np.random.normal(size=(20, 30))
+        with mock.patch('bokeh.plotting.show') as show:
+            plot.image(img)
+            plot.image(img, x=(0, 10), y=(0, 5), clim=(-1, 1), clabel='Level', colormap='Viridis256', title='Image')
+        f1, f2 = shown_figures(show)
+        self.assertEqual(type(f1.renderers[0].glyph).__name__, 'Image')
+        glyph = f2.renderers[0].glyph
+        self.assertEqual((glyph.x, glyph.y, glyph.dw, glyph.dh), (0, 0, 10, 5))
+        self.assertEqual((glyph.color_mapper.low, glyph.color_mapper.high), (-1, 1))
+        self.assertArrayEqual(f2.renderers[0].data_source.data['image'][0], img)
+        self.assertEqual(f2.title.text, 'Image')
+
+    def test_annotations(self):
+        with mock.patch('bokeh.plotting.show') as show:
+            plot.plot([0, 20], [0, 10], hold=True)
+            plot.vlines([7, 12], hold=True)
+            plot.hlines(3, hold=True)
+            plot.text(7, 3, 'demo', color='orange', hold=True)
+            plot.box(left=5, right=10, top=8, bottom=2, color='yellow')
+        f, = shown_figures(show)
+        spans = [a for a in f.center if isinstance(a, bokeh.models.Span)]
+        self.assertEqual([(a.location, a.dimension) for a in spans], [(7, 'height'), (12, 'height'), (3, 'width')])
+        labels = [a for a in f.center if isinstance(a, bokeh.models.Label)]
+        boxes = [a for a in f.center if isinstance(a, bokeh.models.BoxAnnotation)]
+        self.assertEqual([(a.x, a.y, a.text) for a in labels], [(7, 3, 'demo')])
+        self.assertEqual([(a.left, a.right, a.top, a.bottom) for a in boxes], [(5, 10, 8, 2)])
+
+    def test_spectra(self):
+        fs = 1000
+        x = signal.cw(100, 2, fs) + 0.1*np.random.normal(size=2000)
+        with mock.patch('bokeh.plotting.show') as show:
+            plot.specgram(x, fs=fs, nfft=128, noverlap=64)
+            plot.psd(x, fs=fs, nfft=256)
+            plot.freqz([1, 1, 1, 1], fs=fs)
+        f1, f2, f3 = shown_figures(show)
+        img = f1.renderers[0].data_source.data['image'][0]
+        self.assertEqual(img.shape[0], 65)
+        self.assertEqual(np.argmax(np.mean(img, axis=1)), 13)
+        data = f2.renderers[0].data_source.data
+        self.assertEqual(len(data['x']), 129)
+        self.assertApproxEqual(data['x'][np.argmax(data['y'])], 100, precision=-1)
+        self.assertEqual([type(r.glyph).__name__ for r in f3.renderers], ['Line', 'Line'])
+        self.assertApproxEqual(f3.renderers[0].data_source.data['y'][0], 20*np.log10(4), precision=6)
+
+    def test_figures(self):
+        with mock.patch('bokeh.plotting.show') as show:
+            with plot.figure(title='Two lines', width=300):
+                plot.plot([1, 2, 3])
+                plot.plot([3, 2, 1])
+            with plot.many_figures(figsize=(300, 200)):
+                plot.plot([1, 2, 3])
+                plot.plot([3, 2, 1])
+                plot.next_row()
+                plot.plot([1, 3, 2])
+        f, grid = shown_figures(show)
+        self.assertEqual(f.title.text, 'Two lines')
+        self.assertEqual(len(f.renderers), 2)
+        self.assertNotEqual(f.renderers[0].glyph.line_color, f.renderers[1].glyph.line_color)
+        self.assertEqual(sorted((row, col) for _, row, col in grid.children), [(0, 0), (0, 1), (1, 0)])
+        self.assertEqual({(g.width, g.height) for g, _, _ in grid.children}, {(300, 200)})
+
+    def test_settings(self):
+        colors = plot._colors
+        self.addCleanup(plot.set_colors, colors)
+        self.addCleanup(plot.figsize, *plot._figsize)
+        self.addCleanup(plot.theme, 'light')
+        plot.set_colors(['red', 'blue'])
+        self.assertEqual([plot.color(n) for n in range(3)], ['red', 'blue', 'red'])
+        plot.figsize(500, 250)
+        plot.theme('dark')
+        with mock.patch('bokeh.plotting.show') as show:
+            plot.plot([1, 2, 3])
+        f, = shown_figures(show)
+        self.assertEqual((f.width, f.height), (500, 250))
 
     def test_markers(self):
         with mock.patch('bokeh.plotting.show') as show, warnings.catch_warnings():
@@ -349,6 +605,50 @@ class DataFileTestSuite(MyTestCase):
             self.assertArrayEqual(x[:,70], 70 + 1000*np.arange(5, 15))
             x = romanis.get_data(d, length=20/196000, sensor=70)
             self.assertArrayEqual(x, 70 + 1000*np.arange(20)[:,np.newaxis])
+
+    def test_hidaq_large_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            fname = os.path.join(d, 'hidaq.dat')
+            with open(fname, 'wb') as f:
+                f.write(struct.pack('>i', 264))
+            with mock.patch('os.stat', return_value=mock.Mock(st_size=264+8*400000000)):
+                self.assertEqual(hidaq.get_data_length(fname), 400000000)
+
+    def test_unet(self):
+        def encode(x):
+            return base64.standard_b64encode(struct.pack('>%df'%(len(x)), *x)).decode()
+        with tempfile.TemporaryDirectory() as d:
+            fname = os.path.join(d, 'signals.txt')
+            with open(fname, 'w') as f:
+                f.write('1000|RxBasebandSignalNtf:INFORM rxTime:5000 rssi:-40.5 adc:1 channels:2 fc:12000 fs:24000 (2 baseband samples)\n')
+                f.write(encode(range(8))+'\n')
+                f.write('1500|some other log entry\n')
+                f.write('2000|RxBasebandSignalNtf:INFORM rxTime:6000 adc:2 channels:1 fc:0 fs:96000 (8 samples)\n')
+                f.write(encode(range(8, 16))+'\n')
+            s = unet.get_signals(fname)
+            self.assertEqual(list(s.time), [1000, 2000])
+            self.assertEqual(list(s.rxtime), [5000, 6000])
+            self.assertEqual(list(s.channels), [2, 1])
+            self.assertEqual(list(s.fc), [12000, 0])
+            self.assertEqual(list(s.fs), [24000, 96000])
+            self.assertEqual(list(s.baseband), [True, False])
+            self.assertEqual(list(s.len), [2, 8])
+            self.assertEqual(s.rssi[0], -40.5)
+            self.assertTrue(np.isnan(s.rssi[1]))
+            self.assertArrayEqual(unet.get_signal(s, 0), [[0+1j, 4+5j], [2+3j, 6+7j]])
+            self.assertArrayEqual(unet.get_signal(s, 0, order='C'), [[0+1j, 2+3j], [4+5j, 6+7j]])
+            self.assertArrayEqual(unet.get_signal(s, 1), np.arange(8, 16))
+            self.assertArrayEqual(unet.get_signal(s, s.rxtime == 6000), np.arange(8, 16))
+            self.assertIsNone(unet.get_signal(s, s.rxtime == 7000))
+            signals = []
+            unet.read_signals(fname, lambda hdr, x: signals.append((hdr['rxtime'], hdr['fs'], x.shape)))
+            self.assertEqual(signals, [(5000, 24000, (2, 2)), (6000, 96000, (8,))])
+            signals = []
+            unet.read_signals(fname, lambda hdr, x: signals.append(hdr['rxtime']), lambda hdr: hdr['fc'] == 0)
+            self.assertEqual(signals, [6000])
+            with open(fname, 'w') as f:
+                f.write('1500|some other log entry\n')
+            self.assertIsNone(unet.get_signals(fname))
 
 class SignalTestSuite(MyTestCase):
 
@@ -545,14 +845,21 @@ class CommsTestSuite(MyTestCase):
         self.assertArrayEqual(np.abs(x), np.ones(8), precision=4)
 
     def test_qam(self):
-        x = comms.psk(16)
-        self.assertEqual(len(x), 16)
-        self.assertApproxEqual(np.mean(x), 0, precision=4)
-        self.assertApproxEqual(np.std(x), 1, precision=4)
-        x = comms.psk(64)
-        self.assertEqual(len(x), 64)
-        self.assertApproxEqual(np.mean(x), 0, precision=4)
-        self.assertApproxEqual(np.std(x), 1, precision=4)
+        for m in [16, 64]:
+            x = comms.qam(m)
+            self.assertEqual(len(x), m)
+            self.assertApproxEqual(np.mean(x), 0, precision=4)
+            self.assertApproxEqual(np.std(x), 1, precision=4)
+            self.assertEqual(len(set(np.round(x, 6))), m)
+            spacing = np.min(np.abs(x[1:]-x[0]))
+            for i in range(m):
+                for k in range(m):
+                    if np.abs(np.abs(x[i]-x[k])-spacing) < 1e-6:
+                        self.assertEqual(bin(i^k).count('1'), 1)
+        x = comms.qam(16, gray=False)
+        self.assertArrayEqual(x[:5]*np.sqrt(2.5), [-1.5-1.5j, -1.5-0.5j, -1.5+0.5j, -1.5+1.5j, -0.5-1.5j], precision=6)
+        with self.assertRaises(ValueError):
+            comms.qam(8)
 
     def test_fsk(self):
         x = comms.fsk(2, 4)
@@ -860,6 +1167,18 @@ class BeamformerTestSuite(MyTestCase):
         self.assertEqual(np.argmax(x[:,10]), 45)
 
 class StableTestSuite(MyTestCase):
+
+    def test_sstabfit(self):
+        for alpha in [1.2, 1.5, 1.8]:
+            x = stable.rnd(alpha, scale=2, loc=3, size=200000)
+            a, c, delta = stable.sstabfit(x)
+            self.assertLess(np.abs(a-alpha), 0.1)
+            self.assertLess(np.abs(c-2), 0.1)
+            self.assertLess(np.abs(delta-3), 0.1)
+        a, c, delta = stable.sstabfit(np.random.normal(1, 2, 200000))
+        self.assertEqual(a, 2)
+        self.assertLess(np.abs(c-2*np.sqrt(2)/2), 0.1)
+        self.assertLess(np.abs(delta-1), 0.1)
 
     def test_rnd(self):
         t = np.array([0.25, 0.5, 1.0, 2.0])
