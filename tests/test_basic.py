@@ -292,6 +292,10 @@ class UwapmTestSuite(MyTestCase):
             uwapm.create_env2d(soundspeed=[[0, 1540], [10, 1530]])
         env = uwapm.create_env2d(depth=25, soundspeed=[[0, 1540], [10, 1530], [20, 1532], [40, 1536]], soundspeed_interp=uwapm.linear)
         self.assertArrayEqual(env['soundspeed'], [[0, 1540], [10, 1530], [20, 1532], [25, 1533]])
+        env = uwapm.create_env2d(depth=np.array([20.0]), soundspeed=[1520], rx_range=np.array([500.0]), rx_depth=[10], nbeams=np.array([50]))
+        self.assertEqual((env['depth'], env['soundspeed'], env['rx_range'], env['rx_depth'], env['nbeams']), (20, 1520, 500, 10, 50))
+        for k in ['depth', 'soundspeed', 'rx_range', 'rx_depth', 'nbeams']:
+            self.assertIsInstance(env[k], float)
 
     def test_print_env(self):
         out = io.StringIO()
@@ -390,6 +394,20 @@ class UwapmTestSuite(MyTestCase):
                     f.write(data)
                 tloss = uwapm._Bellhop()._load_shd(os.path.join(d, 'tloss'))
             self.assertEqual(list(tloss.columns), ranges)
+
+    def test_one_element_arrays(self):
+        env = uwapm.create_env2d(depth=np.array([20.0]), soundspeed=[1520], tx_depth=[5], rx_depth=np.array([10.0]), rx_range=[500])
+        with tempfile.TemporaryDirectory() as d:
+            uwapm._Bellhop()._create_env_file(env, 'A', os.path.join(d, 'a'))
+            uwapm._Bellhop()._create_env_file(uwapm.create_env2d(depth=20, soundspeed=1520, rx_range=500), 'A', os.path.join(d, 'b'))
+            with open(os.path.join(d, 'a.env')) as f1, open(os.path.join(d, 'b.env')) as f2:
+                self.assertEqual(f1.read(), f2.read())
+        with mock.patch('bokeh.plotting.show') as show:
+            uwapm.plot_env(env)
+            uwapm.plot_ssp(env)
+        self.assertEqual(show.call_count, 2)
+        uwapm.pyplot_env(env)
+        uwapm.pyplot_ssp(env)
 
     def test_plot_env(self):
         envs = [uwapm.create_env2d(), self.rich_env(), self.range_dependent_env(),

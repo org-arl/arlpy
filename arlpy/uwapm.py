@@ -146,7 +146,14 @@ def create_env2d(**kv):
     for k, v in kv.items():
         if k not in env.keys():
             raise KeyError('Unknown key: '+k)
-        env[k] = _np.asarray(v, dtype=_np.float64) if not isinstance(v, _pd.DataFrame) and _np.size(v) > 1 else v
+        if isinstance(v, _pd.DataFrame) or isinstance(v, str) or v is None:
+            env[k] = v
+        elif _np.size(v) > 1:
+            env[k] = _np.asarray(v, dtype=_np.float64)
+        elif _np.ndim(v) > 0:
+            env[k] = _np.asarray(v, dtype=_np.float64).item()
+        else:
+            env[k] = v
     env = check_env2d(env)
     return env
 
