@@ -946,6 +946,14 @@ class CommsTestSuite(MyTestCase):
         self.assertArrayEqual(np.sqrt(2)*x, [1+1j, -1+1j, -1-1j, 1-1j], precision=4)
         x = comms.psk(8)
         self.assertArrayEqual(np.abs(x), np.ones(8), precision=4)
+        self.assertEqual(len(comms.psk(6, gray=False)), 6)
+        with self.assertRaisesRegex(ValueError, 'Gray'):
+            comms.psk(6)
+
+    def test_qam_gray_size(self):
+        self.assertEqual(len(comms.qam(36, gray=False)), 36)
+        with self.assertRaisesRegex(ValueError, 'Gray'):
+            comms.qam(36)
 
     def test_qam(self):
         for m in [16, 64]:
