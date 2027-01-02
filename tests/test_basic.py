@@ -163,6 +163,36 @@ class GeoTestSuite(MyTestCase):
         y = geo.latlong(geo.pos(x, origin=org), origin=org)
         self.assertEqual(tuple(np.round(y, 5)), x)
 
+    def test_origin_across_zone_border(self):
+        for org, x in [((54, 5.995), (54.001, 6.005)),
+                       ((54, 6.005), (54.001, 5.995)),
+                       ((-0.001, 103.9), (0.002, 103.901)),
+                       ((0.001, 103.9), (-0.002, 103.901)),
+                       ((-17, 179.999), (-17.001, -179.999)),
+                       ((0.001, 102.001), (-0.001, 101.999))]:
+            p = geo.pos(x, origin=org)
+            dlon = (x[1]-org[1]+180) % 360 - 180
+            self.assertAlmostEqual(p[0], dlon*111320*np.cos(np.radians(org[0])), delta=10)
+            self.assertAlmostEqual(p[1], (x[0]-org[0])*111000, delta=30)
+            y = geo.latlong(p, origin=org)
+            self.assertAlmostEqual(y[0], x[0], places=6)
+            self.assertAlmostEqual((y[1]-x[1]+180) % 360 - 180, 0, places=6)
+
+    def test_latlong_far_from_origin(self):
+        for org, x in [((0.5, 5.9), (0.6, 7.9)), ((40, 0.1), (-1, 9.9)), ((-33, 103.9), (-30, 99))]:
+            y = geo.latlong(geo.pos(x, origin=org), origin=org)
+            self.assertAlmostEqual(y[0], x[0], places=4)
+            self.assertAlmostEqual(y[1], x[1], places=4)
+
+    def test_latlong_array(self):
+        x, y = np.array([10., 2000.]), np.array([5., -300.])
+        for org in [(1.25, 103.9), (0.001, 103.9), (-33, 103.9)]:
+            lat, lon, _ = geo.latlong((x, y), origin=org)
+            for i in range(2):
+                z = geo.latlong((x[i], y[i]), origin=org)
+                self.assertAlmostEqual(lat[i], z[0], places=9)
+                self.assertAlmostEqual(lon[i], z[1], places=9)
+
 class UwaTestSuite(MyTestCase):
 
     def test_soundspeed(self):
