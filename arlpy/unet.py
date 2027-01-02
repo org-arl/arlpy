@@ -114,7 +114,7 @@ def read_signals(filename, callback, filter=None, order='F'):
     >>> arlpy.unet.read_signals('signals-0.txt', lambda hdr, x: print(hdr, x.shape))
     >>> arlpy.unet.read_signals('signals-0.txt', lambda hdr, x: print(hdr, x.shape), lambda hdr: hdr['fc']==0)
     """
-    p = _re.compile(r'(\d+)\|RxBasebandSignalNtf:INFORM .* \((\d+) (baseband )?samples\)')
+    p = _re.compile(r'(\d+)\|RxBasebandSignalNtf:INFORM.* \((\d+) (baseband )?samples\).*')
     lno = 0
     accept = False
     for s in open(filename, 'r'):
@@ -128,10 +128,10 @@ def read_signals(filename, callback, filter=None, order='F'):
             adc = int(m1.group(1)) if m1 else 1
             m1 = _re.search(r' channels:(\d+) ', s)
             ch = int(m1.group(1)) if m1 else 1
-            m1 = _re.search(r' fc:(\d+) ', s)
-            fc = int(m1.group(1)) if m1 else 0
-            m1 = _re.search(r' fs:(\d+) ', s)
-            fs = int(m1.group(1)) if m1 else 0
+            m1 = _re.search(r' fc:(\d+\.?\d*) ', s)
+            fc = float(m1.group(1)) if m1 else 0
+            m1 = _re.search(r' fs:(\d+\.?\d*) ', s)
+            fs = float(m1.group(1)) if m1 else 0
             m1 = _re.search(r' baseband samples', s)
             bb = True if m1 else False
             m1 = _re.search(r' preamble:(\d+) ', s)
