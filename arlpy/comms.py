@@ -166,7 +166,7 @@ def psk(m=2, phase0=None, gray=True):
     respectively. The constellation is scaled for unit average energy per
     sample, assuming the symbols are randomly distributed.
 
-    :param m: symbol alphabet size
+    :param m: symbol alphabet size (must be a power of 2 if Gray coding is used)
     :param phase0: phase of the 0 symbol (None => pi/4 for QPSK, 0 otherwise)
     :param gray: True to use Gray coding, False otherwise
 
@@ -177,6 +177,8 @@ def psk(m=2, phase0=None, gray=True):
     array([0.707+0.707j, -0.707+0.707j, 0.707-0.707j, -0.707-0.707j])
     >>> arlpy.plot.iqplot(arlpy.comms.psk(4))
     """
+    if gray and 2**int(_np.log2(m)) != m:
+        raise ValueError('m must be a power of 2 if Gray coding is desired')
     if phase0 is None:
         phase0 = _pi/4 if m == 4 else 0
     x = _np.round(_np.exp(1j*(2*_pi/m*_np.arange(m)+phase0)), decimals=8)
@@ -191,7 +193,7 @@ def qam(m=16, gray=True):
     respectively. The constellation is scaled for unit average energy per
     sample, assuming the symbols are randomly distributed.
 
-    :param m: symbol alphabet size (must be a square of an integer)
+    :param m: symbol alphabet size (must be a square of an integer, and a power of 2 if Gray coding is used)
     :param gray: True to use Gray coding, False otherwise
 
     >>> import arlpy
@@ -200,6 +202,8 @@ def qam(m=16, gray=True):
     n = int(_sqrt(m))
     if n*n != m:
         raise ValueError('m must be an integer squared')
+    if gray and 2**int(_np.log2(m)) != m:
+        raise ValueError('m must be a power of 2 if Gray coding is desired')
     x = _np.empty((n, n), dtype=_np.complex128)
     for r in range(n):
         for i in range(n):
