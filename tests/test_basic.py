@@ -212,6 +212,13 @@ class UwaTestSuite(MyTestCase):
         h = utils.mag2db(np.abs(h))
         self.assertEqual(list(np.round(h)), [0.0, -3.0, -11.0, -22.0])
 
+    def test_absorption_fresh_water(self):
+        self.assertEqual(uwa.absorption(0, salinity=0), 1)
+        self.assertArrayEqual(uwa.absorption(np.array([0, 100000]), salinity=0), [1, uwa.absorption(100000, salinity=0)])
+        b = uwa.absorption_filter(200000, salinity=0)
+        w, h = sp.freqz(b, 1, [np.pi/4, np.pi/2])
+        self.assertArrayEqual(np.abs(h), uwa.absorption(np.array([25000, 50000]), salinity=0), precision=2)
+
     def test_density(self):
         self.assertApproxEqual(uwa.density(27, 35), 1023)
 
