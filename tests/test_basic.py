@@ -709,6 +709,14 @@ class DataFileTestSuite(MyTestCase):
             unet.read_signals(fname, lambda hdr, x: signals.append(hdr['rxtime']), lambda hdr: hdr['fc'] == 0)
             self.assertEqual(signals, [6000])
             with open(fname, 'w') as f:
+                f.write('1000|RxBasebandSignalNtf:INFORM[adc:1 rxTime:5000 rssi:-85.6 fc:12000.0 fs:24000.5 (2 baseband samples)]\n')
+                f.write(encode(range(4))+'\n')
+            s = unet.get_signals(fname)
+            self.assertEqual((s.rxtime[0], s.fc[0], s.fs[0], s.baseband[0]), (5000, 12000, 24000.5, True))
+            signals = []
+            unet.read_signals(fname, lambda hdr, x: signals.append((hdr['rxtime'], hdr['fc'], hdr['fs'], hdr['baseband'], list(x))))
+            self.assertEqual(signals, [(5000, 12000, 24000.5, True, [0+1j, 2+3j])])
+            with open(fname, 'w') as f:
                 f.write('1500|some other log entry\n')
             self.assertIsNone(unet.get_signals(fname))
 
