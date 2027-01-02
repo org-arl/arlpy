@@ -771,6 +771,13 @@ class SignalTestSuite(MyTestCase):
             self.assertApproxEqual(y[0], len(x), precision=6)
             self.assertArrayEqual(y[1:], -1, 'mseq(%d)'%(j), precision=6)
 
+    def test_mseq_keeps_taps(self):
+        taps = [0, 6]
+        x = signal.mseq(taps)
+        self.assertEqual(taps, [0, 6])
+        self.assertArrayEqual(x, signal.mseq(7))
+        self.assertArrayEqual(signal.mseq((0, 6)), x)
+
     def test_gmseq(self):
         # we only test until 16, as longer sequences are too slow!
         for j in range(2, 17):
