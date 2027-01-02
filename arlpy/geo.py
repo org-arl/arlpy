@@ -73,19 +73,24 @@ def _normalize(latlong):
     else:
         raise ValueError('Incorrect format for latitude/longitude data')
 
+def _from_latlon(latlong, zonenum=None):
+    # UTM adds 10,000 km to southern northings, so remove it to keep them continuous at the equator
+    easting, northing, zonenum, _ = _utm.from_latlon(latlong[0], latlong[1], zonenum)
+    return (easting, northing-1e7 if latlong[0] < 0 else northing, zonenum)
+
 def pos(latlong, zonenum=None, origin=None):
     """Convert latitude/longitude to local coordinate system position.
 
     If an origin is specified, the local coordinate system is set up with that origin
-    and East-North axis. If no origin is specified, the UTM local coordinate system
-    is used. A specific UTM zone can be forced by specifying `zonenum`, if desired.
+    and East-North axis, in the UTM zone of the origin. If no origin is specified, the
+    UTM local coordinate system is used. A specific UTM zone can be forced by specifying `zonenum`, if desired.
     """
     latlong = _normalize(latlong)
-    pos = _utm.from_latlon(latlong[0], latlong[1], zonenum)
-    opos = (0,0)
-    if origin is not None:
-        origin = _normalize(origin)
-        opos = _utm.from_latlon(origin[0], origin[1], zonenum)
+    if origin is None:
+        pos = _utm.from_latlon(latlong[0], latlong[1], zonenum)
+        return (pos[0], pos[1], latlong[2])
+    opos = _from_latlon(_normalize(origin), zonenum)
+    pos = _from_latlon(latlong, opos[2])
     return (pos[0]-opos[0], pos[1]-opos[1], latlong[2])
 
 def zone(latlong):
@@ -102,14 +107,13 @@ def latlong(pos, zone=None, origin=None):
     Alternatively a local coordinate system can be specified in terms of an origin
     latitude/longitude.
     """
-    opos = (0,0)
-    if origin is not None:
+    if origin is None:
+        geo = _utm.to_latlon(pos[0], pos[1], zone[0], zone[1])
+    else:
         if zone is not None:
             raise ValueError('zone and origin cannot be concurrently specified')
-        origin = _normalize(origin)
-        opos = _utm.from_latlon(origin[0], origin[1])
-        zone = (opos[2], opos[3])
-    geo = _utm.to_latlon(pos[0]+opos[0], pos[1]+opos[1], zone[0], zone[1])
+        opos = _from_latlon(_normalize(origin))
+        geo = _utm.to_latlon(pos[0]+opos[0], pos[1]+opos[1], opos[2], northern=True, strict=False)
     return (geo[0], geo[1], 0.0 if len(pos) < 3 else pos[2])
 
 def d(latlong):
