@@ -73,17 +73,21 @@ def _normalize(latlong):
     else:
         raise ValueError('Incorrect format for latitude/longitude data')
 
+_UTM_SOUTHERN_FALSE_NORTHING = 1e7
+
 def _from_latlon(latlong, zonenum=None):
-    # UTM adds 10,000 km to southern northings, so remove it to keep them continuous at the equator
     easting, northing, zonenum, _ = _utm.from_latlon(latlong[0], latlong[1], zonenum)
-    return (easting, northing-1e7 if latlong[0] < 0 else northing, zonenum)
+    if latlong[0] < 0:
+        northing -= _UTM_SOUTHERN_FALSE_NORTHING
+    return (easting, northing, zonenum)
 
 def pos(latlong, zonenum=None, origin=None):
     """Convert latitude/longitude to local coordinate system position.
 
     If an origin is specified, the local coordinate system is set up with that origin
     and East-North axis, in the UTM zone of the origin. If no origin is specified, the
-    UTM local coordinate system is used. A specific UTM zone can be forced by specifying `zonenum`, if desired.
+    UTM local coordinate system is used. A specific UTM zone can be forced by specifying
+    `zonenum`, if desired.
     """
     latlong = _normalize(latlong)
     if origin is None:

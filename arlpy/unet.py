@@ -17,37 +17,40 @@ from warnings import warn as _warn
 import numpy as _np
 import pandas as _pd
 
+_header = _re.compile(r'(\d+)\|RxBasebandSignalNtf:INFORM\[?(.*) \((\d+) (.*)samples\)')
+
+def _parse_header(s):
+    m = _header.match(s)
+    if m is None:
+        return None
+    t = int(m.group(1))
+    fields = dict(f.split(':', 1) for f in m.group(2).split() if ':' in f)
+    return {
+        'time': t,
+        'rxtime': int(fields.get('rxTime', fields.get('rxStartTime', t))),
+        'adc': int(fields.get('adc', 1)),
+        'channels': int(fields.get('channels', 1)),
+        'fc': float(fields.get('fc', 0)),
+        'fs': float(fields.get('fs', 0)),
+        'baseband': 'baseband' in m.group(4),
+        'len': int(m.group(3)),
+        'preamble': int(fields.get('preamble', 0)),
+        'rssi': float(fields.get('rssi', _np.nan))
+    }
+
 def get_signals(filename):
     """Get a list of signals in a signals file.
 
     :param filename: name of signals file with RxBasebandSignalNtfs
     :returns: table of signals
     """
-    p = _re.compile(r'(\d+)\|RxBasebandSignalNtf:INFORM.* \((\d+) (baseband )?samples\).*')
     data = []
     lno = 0
     for s in open(filename, 'r'):
         lno += 1
-        m = p.match(s)
-        if m:
-            t = int(m.group(1))
-            m1 = _re.search(r' rxTime:(\d+) ', s)
-            rxtime = int(m1.group(1)) if m1 else t
-            m1 = _re.search(r' adc:(\d+) ', s)
-            adc = int(m1.group(1)) if m1 else 1
-            m1 = _re.search(r' channels:(\d+) ', s)
-            ch = int(m1.group(1)) if m1 else 1
-            m1 = _re.search(r' fc:(\d+\.?\d*) ', s)
-            fc = float(m1.group(1)) if m1 else 0
-            m1 = _re.search(r' fs:(\d+\.?\d*) ', s)
-            fs = float(m1.group(1)) if m1 else 0
-            m1 = _re.search(r' baseband samples', s)
-            bb = True if m1 else False
-            m1 = _re.search(r' preamble:(\d+) ', s)
-            preamble = int(m1.group(1)) if m1 else 0
-            m1 = _re.search(r' rssi:(\-?\d+\.?\d*) ', s)
-            rssi = float(m1.group(1)) if m1 else _np.nan
-            data.append([t, rxtime, adc, ch, fc, fs, bb, int(m.group(2)), preamble, rssi, filename, lno])
+        hdr = _parse_header(s)
+        if hdr:
+            data.append({**hdr, 'filename': filename, 'lno': lno})
     if len(data) == 0:
         return None
     return _pd.DataFrame(data, columns=['time', 'rxtime', 'adc', 'channels', 'fc', 'fs', 'baseband', 'len', 'preamble', 'rssi', 'filename', 'lno'])
@@ -114,33 +117,13 @@ def read_signals(filename, callback, filter=None, order='F'):
     >>> arlpy.unet.read_signals('signals-0.txt', lambda hdr, x: print(hdr, x.shape))
     >>> arlpy.unet.read_signals('signals-0.txt', lambda hdr, x: print(hdr, x.shape), lambda hdr: hdr['fc']==0)
     """
-    p = _re.compile(r'(\d+)\|RxBasebandSignalNtf:INFORM.* \((\d+) (baseband )?samples\).*')
     lno = 0
     accept = False
     for s in open(filename, 'r'):
         lno += 1
-        m = p.match(s)
-        if m:
-            t = int(m.group(1))
-            m1 = _re.search(r' rxTime:(\d+) ', s)
-            rxtime = int(m1.group(1)) if m1 else t
-            m1 = _re.search(r' adc:(\d+) ', s)
-            adc = int(m1.group(1)) if m1 else 1
-            m1 = _re.search(r' channels:(\d+) ', s)
-            ch = int(m1.group(1)) if m1 else 1
-            m1 = _re.search(r' fc:(\d+\.?\d*) ', s)
-            fc = float(m1.group(1)) if m1 else 0
-            m1 = _re.search(r' fs:(\d+\.?\d*) ', s)
-            fs = float(m1.group(1)) if m1 else 0
-            m1 = _re.search(r' baseband samples', s)
-            bb = True if m1 else False
-            m1 = _re.search(r' preamble:(\d+) ', s)
-            preamble = int(m1.group(1)) if m1 else 0
-            m1 = _re.search(r' rssi:(\-?\d+\.?\d*) ', s)
-            rssi = float(m1.group(1)) if m1 else _np.nan
-            hdr = { 'time': t, 'rxtime': rxtime, 'adc': adc, 'channels': ch, 'fc': fc, 'fs': fs,
-                    'baseband': bb, 'len': int(m.group(2)), 'preamble': preamble, 'rssi': rssi,
-                    'filename': filename, 'lno': lno }
+        h = _parse_header(s)
+        if h:
+            hdr = {**h, 'filename': filename, 'lno': lno}
             if filter:
                 accept = filter(hdr)
             else:
@@ -149,11 +132,12 @@ def read_signals(filename, callback, filter=None, order='F'):
             accept = False
             try:
                 x = _b64.standard_b64decode(s)
-                if bb:
+                if hdr['baseband']:
                     x = _np.array(_struct.unpack('>{0}f'.format(len(x)//4), x), dtype=_np.complex128)
                     x = x[0::2] + 1j*x[1::2]
                 else:
                     x = _np.array(_struct.unpack('>{0}f'.format(len(x)//4), x), dtype=_np.float64)
+                ch = hdr['channels']
                 if x.size != hdr['len']*ch:
                     _warn('Incorrect signal length: '+filename+':'+str(lno))
                 if ch > 1:

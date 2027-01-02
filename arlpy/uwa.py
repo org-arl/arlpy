@@ -71,8 +71,10 @@ def absorption(frequency, distance=1000, temperature=27, salinity=35, depth=10, 
     else:
         A3 = 3.964e-4 - 1.146e-5*temperature + 1.45e-7*temperature*temperature - 6.5e-10*temperature*temperature*temperature
     d1 = f1*f1 + f*f
-    d1 = _np.where(d1 == 0, 1, d1)      # f1 is 0 in fresh water
-    a = A1*P1*f1*f*f/d1 + A2*P2*f2*f*f/(f2*f2+f*f) + A3*P3*f*f
+    boric_acid = A1*P1*f1*f*f/_np.where(d1 == 0, 1, d1)
+    magnesium_sulfate = A2*P2*f2*f*f/(f2*f2+f*f)
+    pure_water = A3*P3*f*f
+    a = boric_acid + magnesium_sulfate + pure_water
     return 10**(-a*d/20.0)
 
 def absorption_filter(fs, ntaps=31, nfreqs=64, distance=1000, temperature=27, salinity=35, depth=10):

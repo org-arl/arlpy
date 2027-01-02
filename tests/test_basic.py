@@ -724,6 +724,20 @@ class DataFileTestSuite(MyTestCase):
             unet.read_signals(fname, lambda hdr, x: signals.append((hdr['rxtime'], hdr['fc'], hdr['fs'], hdr['baseband'], list(x))))
             self.assertEqual(signals, [(5000, 12000, 24000.5, True, [0+1j, 2+3j])])
             with open(fname, 'w') as f:
+                f.write('1000|RxBasebandSignalNtf:INFORM[adc:2 rxStartTime:7000 fc:1.2E4 fs:24000.0 (2 baseband samples)]\n')
+                f.write(encode(range(4))+'\n')
+                f.write('2000|RxBasebandSignalNtf:INFORM[fc:0.0 fs:96000.0 channels:2 (2 passband samples)]\n')
+                f.write(encode(range(4))+'\n')
+            s = unet.get_signals(fname)
+            self.assertEqual(list(s.adc), [2, 1])
+            self.assertEqual(list(s.rxtime), [7000, 2000])
+            self.assertEqual(list(s.fc), [12000, 0])
+            self.assertEqual(list(s.channels), [1, 2])
+            self.assertEqual(list(s.baseband), [True, False])
+            signals = []
+            unet.read_signals(fname, lambda hdr, x: signals.append((hdr['adc'], hdr['rxtime'], hdr['fc'], x.shape)))
+            self.assertEqual(signals, [(2, 7000, 12000, (2,)), (1, 2000, 0, (2, 2))])
+            with open(fname, 'w') as f:
                 f.write('1500|some other log entry\n')
             self.assertIsNone(unet.get_signals(fname))
 
@@ -782,6 +796,12 @@ class SignalTestSuite(MyTestCase):
         y = signal.pb2bb(x, 1000, 100)
         self.assertArrayEqual(signal.pb2bb(x, 1000, 100, 1000), y)
         self.assertArrayEqual(np.sqrt(2)*np.abs(y[100:-100]), signal.envelope(x)[100:-100], precision=2)
+
+    def test_pb2bb_slightly_lower_rate(self):
+        x = signal.cw(100, 1, 1000, window='hann')
+        y = signal.pb2bb(x, 1000, 100, 900)
+        self.assertEqual(y.shape, (900,))
+        self.assertArrayEqual(np.sqrt(2)*np.abs(y[90:-90]), signal.envelope(signal.cw(100, 1, 900, window='hann'))[90:-90], precision=2)
 
     def test_bb2pb_several_signals(self):
         x = np.random.normal(0, 1, (3, 100)) + 1j*np.random.normal(0, 1, (3, 100))
