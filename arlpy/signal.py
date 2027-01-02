@@ -125,7 +125,7 @@ def mseq(spec, n=None):
             30: [7,28,29,30]
         }
         spec = list(map(lambda x: x-1, known_specs[spec]))
-    spec.sort(reverse=True)
+    spec = sorted(spec, reverse=True)
     m = spec[0]+1
     if n is None:
         n = 2**m-1
