@@ -732,6 +732,12 @@ class SignalTestSuite(MyTestCase):
         self.assertLess(10*np.log10(np.mean(d*np.conj(d))), -25)
         self.assertArrayEqual(d, np.zeros_like(d), precision=1)
 
+    def test_pb2bb_same_rate(self):
+        x = signal.cw(100, 1, 1000, window='hann')
+        y = signal.pb2bb(x, 1000, 100)
+        self.assertArrayEqual(signal.pb2bb(x, 1000, 100, 1000), y)
+        self.assertArrayEqual(np.sqrt(2)*np.abs(y[100:-100]), signal.envelope(x)[100:-100], precision=2)
+
     def test_bb2pb_several_signals(self):
         x = np.random.normal(0, 1, (3, 100)) + 1j*np.random.normal(0, 1, (3, 100))
         for fs in (None, 72000):

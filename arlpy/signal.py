@@ -195,8 +195,8 @@ def pb2bb(x, fs, fc, fd=None, flen=127, cutoff=None, axis=-1):
     """Convert passband signal to baseband.
 
     The baseband conversion uses a low-pass filter after downconversion, with a
-    default cutoff frequency of `0.6*fd`, if `fd` is specified, or `1.1*fc` if `fd`
-    is not specified. Alternatively, the user may specify the cutoff frequency
+    default cutoff frequency of `0.6*fd`, if `fd` is specified and lower than `fs`, or
+    `1.1*fc` otherwise. Alternatively, the user may specify the cutoff frequency
     explicitly.
 
     For communication applications, one may wish to use :func:`arlpy.comms.downconvert` instead,
@@ -215,7 +215,7 @@ def pb2bb(x, fs, fc, fd=None, flen=127, cutoff=None, axis=-1):
     :returns: complex baseband signal, sampled at `fd`
     """
     if cutoff is None:
-        cutoff = 0.6*fd if fd is not None else 1.1*_np.abs(fc)
+        cutoff = 0.6*fd if fd is not None and fd < fs else 1.1*_np.abs(fc)
     osc = _np.sqrt(2)*_np.exp(-2j*_np.pi*fc*time(x.shape[axis],fs))
     y = x * _utils.broadcastable_to(osc, x.shape, axis)
     hb = _sig.firwin(flen, cutoff=cutoff, fs=fs)
